@@ -1,18 +1,34 @@
 package io.github.blakedunaway.authserver.integration.repository.jpa;
 
+
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
+import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.time.Instant;
 import java.util.UUID;
 
 @Repository
 public interface PlatformUserJpaRepository extends JpaRepository<PlatformUserEntity, UUID> {
 
+    @Query("select user.subscriptionSyncedAt from PlatformUserEntity user where user.userId = :userId")
+    Instant findSubscriptionSyncedAt(@Param("userId") UUID userId);
+
     Optional<PlatformUserEntity> findByEmailIgnoreCase(final String email);
+
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PlatformUserEntity platformUser set platformUser.tier = :tier where platformUser.userId = :userId")
+    int updateTier(@Param("userId") UUID userId, @Param("tier") PlatformUserTierEntity tier);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PlatformUserEntity user set user.subscriptionSyncedAt = :syncedAt where user.userId = :userId")
+    int markSubscriptionSynchronized(@Param("userId") UUID userId, @Param("syncedAt") Instant syncedAt);
 
     @Query(value = """
             select count(*)

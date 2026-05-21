@@ -5,6 +5,7 @@ import io.github.blakedunaway.authserver.business.model.user.PendingTwoFactorSig
 import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
+import io.github.blakedunaway.authserver.util.EmailUtility;
 import io.github.blakedunaway.authserver.util.EventStreamUtility;
 import io.github.blakedunaway.authserver.util.RedisUtility;
 import lombok.RequiredArgsConstructor;
@@ -24,10 +25,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TwoFactorService {
 
-    private static final Duration SIGN_UP_CODE_TTL = Duration.ofMinutes(5);
-    private static final Duration VERIFICATION_STATUS_TTL = Duration.ofMinutes(5);
-    private static final String PLATFORM_LOGO_CONTENT_ID = "platformLogo";
-    private static final String PLATFORM_LOGO_RESOURCE_PATH = "email/ip-logo.png";
+    @Value("${auth-server.verification.code-ttl-ms:300000}")
+    private long signUpCodeTtlMillis;
+
+    @Value("${auth-server.verification.status-ttl-ms:300000}")
+    private long verificationStatusTtlMillis;
     private static final String VERIFIED_MESSAGE = "Email verified. You can sign in now.";
     private static final String INVALID_LINK_MESSAGE = "This verification link is no longer valid. Start sign up again for a new email.";
     private static final String MISSING_CLIENT_ID_MESSAGE = "This client verification link is missing the required client id. Start sign up again for a new email.";
@@ -114,7 +116,7 @@ public class TwoFactorService {
             final String redirectUrl = AuthenticationUtility.buildPlatformLoginRedirect(VERIFIED_MESSAGE);
             eventStreamService.storeAndSend(RedisUtility.TWO_FACTOR_VERIFICATION_STATUS + pending.getVerificationSessionId(),
                                             redirectUrl,
-                                            VERIFICATION_STATUS_TTL,
+                                            Duration.ofMillis(verificationStatusTtlMillis),
                                             EventStreamUtility.VERIFIED_EVENT);
             return new TwoFactorVerificationResult(true, redirectUrl);
         }
@@ -123,7 +125,7 @@ public class TwoFactorService {
         final String redirectUrl = AuthenticationUtility.buildClientLoginRedirect(pending.getClientId(), VERIFIED_MESSAGE);
         eventStreamService.storeAndSend(RedisUtility.TWO_FACTOR_VERIFICATION_STATUS + pending.getVerificationSessionId(),
                                         redirectUrl,
-                                        VERIFICATION_STATUS_TTL,
+                                        Duration.ofMillis(verificationStatusTtlMillis),
                                         EventStreamUtility.VERIFIED_EVENT);
         return new TwoFactorVerificationResult(true, redirectUrl);
     }
@@ -131,7 +133,7 @@ public class TwoFactorService {
     private String createVerificationSessionId(final PendingTwoFactorSignUp pendingTwoFactorSignUp, final String code) {
         final String verificationSessionId = eventStreamService.createSessionId();
         pendingTwoFactorSignUp.setVerificationSessionId(verificationSessionId);
-        redisStore.put(RedisUtility.TWO_FACTOR_SIGN_UP + code, pendingTwoFactorSignUp, SIGN_UP_CODE_TTL);
+        redisStore.put(RedisUtility.TWO_FACTOR_SIGN_UP + code, pendingTwoFactorSignUp, Duration.ofMillis(signUpCodeTtlMillis));
         return verificationSessionId;
     }
 
@@ -142,9 +144,9 @@ public class TwoFactorService {
                                        "verify-sign-up.ftlh",
                                        Map.of("emailAddress", pendingTwoFactorSignUp.getEmail(),
                                               "verificationUrl", verificationUrl,
-                                              "logoContentId", PLATFORM_LOGO_CONTENT_ID,
+                                              "logoContentId", EmailUtility.PLATFORM_LOGO_CONTENT_ID,
                                               "platformFlow", pendingTwoFactorSignUp.isPlatformFlow()),
-                                       Map.of(PLATFORM_LOGO_CONTENT_ID, new ClassPathResource(PLATFORM_LOGO_RESOURCE_PATH))
+                                       Map.of(EmailUtility.PLATFORM_LOGO_CONTENT_ID, new ClassPathResource(EmailUtility.PLATFORM_LOGO_RESOURCE_PATH))
         );
     }
 

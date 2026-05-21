@@ -69,21 +69,9 @@ export const APP_ENDPOINTS = {
       `${platformBaseEndpoint}/demo-access-code`,
       import.meta.env.VITE_PLATFORM_DEMO_ACCESS_ENDPOINT
     ),
-    subscription: resolveEndpointUrl(
-      `${platformBaseEndpoint}/subscription`,
-      import.meta.env.VITE_PLATFORM_SUBSCRIPTION_ENDPOINT
-    ),
-    subscriptionUpgrade: resolveEndpointUrl(
-      `${platformBaseEndpoint}/subscription/upgrade`,
-      import.meta.env.VITE_PLATFORM_SUBSCRIPTION_UPGRADE_ENDPOINT
-    ),
-    subscriptionDowngrade: resolveEndpointUrl(
-      `${platformBaseEndpoint}/subscription/downgrade`,
-      import.meta.env.VITE_PLATFORM_SUBSCRIPTION_DOWNGRADE_ENDPOINT
-    ),
-    subscriptionEvents: resolveEndpointUrl(
-      `${platformBaseEndpoint}/subscription-events`, 
-      import.meta.env.VITE_PLATFORM_SUBSCRIPTION_EVENTS_ENDPOINT
+    subscriptionPortal: resolveEndpointUrl(
+      `${platformBaseEndpoint}/subscription/portal`,
+      import.meta.env.VITE_PLATFORM_SUBSCRIPTION_PORTAL_ENDPOINT
     ),
     registeredClients: {
       base: registeredClientBaseEndpoint,

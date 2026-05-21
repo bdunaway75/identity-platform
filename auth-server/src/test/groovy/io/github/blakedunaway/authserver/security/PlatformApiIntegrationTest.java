@@ -1,6 +1,9 @@
 package io.github.blakedunaway.authserver.security;
 
 import com.stripe.StripeClient;
+import io.github.blakedunaway.billing.service.StripeService;
+import io.github.blakedunaway.authserver.util.RedisUtility;
+import io.github.blakedunaway.authserver.business.model.user.PendingTwoFactorSignUp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -19,7 +22,7 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.EmailService;
 import io.github.blakedunaway.authserver.business.service.RegisteredClientService;
 import io.github.blakedunaway.authserver.business.service.UserService;
-import io.github.blakedunaway.authserver.config.app.Application;
+import io.github.blakedunaway.config.Application;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientEntity;
@@ -80,6 +83,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -145,12 +149,17 @@ public class PlatformApiIntegrationTest {
     private StripeClient stripeClient;
 
     @MockitoBean
+    private StripeService stripeService;
+
+    @MockitoBean
     private EmailService emailService;
 
     private final Map<String, Object> redisValues = new HashMap<>();
 
     @BeforeEach
     void setUpRedisStore() {
+        when(stripeService.synchronizeSubscriptionIfStale(any(PlatformUser.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         redisValues.clear();
         when(redisStore.get(anyString())).thenAnswer(invocation -> redisValues.get(invocation.getArgument(0, String.class)));
         doAnswer(invocation -> {
@@ -829,7 +838,18 @@ public class PlatformApiIntegrationTest {
                                 .param("email", email)
                                 .param("password", password))
                .andExpect(status().is3xxRedirection())
-               .andExpect(header().string("Location", endsWith("/login")));
+               .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/two-factor/pending?")));
+
+        final String verificationKey = redisValues.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(RedisUtility.TWO_FACTOR_SIGN_UP)
+                        && entry.getValue() instanceof PendingTwoFactorSignUp pending
+                        && email.equals(pending.getEmail()))
+                .map(Map.Entry::getKey).findFirst().orElseThrow();
+        mockMvc.perform(get("/two-factor/verify")
+                                .param("code", verificationKey.substring(RedisUtility.TWO_FACTOR_SIGN_UP.length()))
+                                .param("flow", "client")
+                                .param("clientId", createdClient.clientId()))
+               .andExpect(status().is3xxRedirection());
 
         final List<ClientUser> createdUsers = userService.findClientUsersByRegisteredClientIds(Set.of(createdClient.id()));
         assertThat(createdUsers).anySatisfy(clientUser -> {

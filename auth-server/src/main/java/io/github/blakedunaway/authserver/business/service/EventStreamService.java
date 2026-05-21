@@ -2,6 +2,7 @@ package io.github.blakedunaway.authserver.business.service;
 
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -18,7 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @RequiredArgsConstructor
 public class EventStreamService {
 
-    private static final long EMITTER_TIMEOUT_MILLIS = Duration.ofMinutes(6).toMillis();
+    @Value("${auth-server.event-stream.timeout-ms:360000}")
+    private long emitterTimeoutMillis;
 
     private final RedisStore redisStore;
 
@@ -34,7 +36,7 @@ public class EventStreamService {
         Assert.hasText(channelId, "channelId must not be empty");
         Assert.hasText(completedEventName, "completedEventName must not be empty");
 
-        final SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MILLIS);
+        final SseEmitter emitter = new SseEmitter(emitterTimeoutMillis);
         // Send any already-completed event before registering this emitter so late subscribers do not miss it.
         final Object existingData = redisStore.get(channelId);
         final StreamEvent existingEvent = existingData == null ? null : new StreamEvent(completedEventName, existingData, true);

@@ -212,13 +212,13 @@ export function clearSubscriptionTierCache() {
   inFlightTierRequest = null;
 }
 
-export async function createSubscriptionCheckoutSession(platformUserTier) {
+export async function createSubscriptionPortalSession(platformUserTier) {
   if (!platformUserTier?.id || !platformUserTier?.stripePriceId) {
     throw new Error("A billable subscription tier is required.");
   }
 
-  const accessToken = await getValidAccessToken("Missing access token for subscription checkout.");
-  const response = await authenticatedFetch(APP_ENDPOINTS.platform.subscription, {
+  const accessToken = await getValidAccessToken("Missing access token for subscription change.");
+  const response = await authenticatedFetch(APP_ENDPOINTS.platform.subscriptionPortal, {
     method: "POST",
     headers: {
       Accept: "text/plain",
@@ -231,14 +231,14 @@ export async function createSubscriptionCheckoutSession(platformUserTier) {
   if (!response.ok) {
     const message = await readErrorMessage(
       response,
-      `Subscription checkout failed with status ${response.status}.`
+      `Subscription management failed with status ${response.status}.`
     );
-    throw new Error(message || `Subscription checkout failed with status ${response.status}.`);
+    throw new Error(message || `Subscription management failed with status ${response.status}.`);
   }
 
-  const checkoutUrl = (await response.text()).trim();
-  if (!checkoutUrl) {
-    throw new Error("Subscription checkout did not return a Stripe checkout URL.");
+  const portalUrl = (await response.text()).trim();
+  if (!portalUrl) {
+    throw new Error("Subscription management did not return a Stripe portal URL.");
   }
 
   setPendingSubscriptionCheckout({
@@ -246,51 +246,7 @@ export async function createSubscriptionCheckoutSession(platformUserTier) {
     tierName: platformUserTier.name,
     price: platformUserTier.price,
   });
-  return checkoutUrl;
-}
-
-async function changeExistingSubscription(endpoint, platformUserTier, defaultErrorMessage) {
-  if (!platformUserTier?.id || !platformUserTier?.stripePriceId) {
-    throw new Error("A billable subscription tier is required.");
-  }
-
-  const accessToken = await getValidAccessToken("Missing access token for subscription change.");
-  const response = await authenticatedFetch(endpoint, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "text/plain",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: platformUserTier.stripePriceId,
-  });
-
-  if (!response.ok) {
-    const message = await readErrorMessage(
-      response,
-      `${defaultErrorMessage} failed with status ${response.status}.`
-    );
-    throw new Error(message || `${defaultErrorMessage} failed with status ${response.status}.`);
-  }
-
-  clearSubscriptionTierCache();
-  return response.status === 204 ? {} : response.json().catch(() => ({}));
-}
-
-export async function upgradeSubscription(platformUserTier) {
-  return changeExistingSubscription(
-    APP_ENDPOINTS.platform.subscriptionUpgrade,
-    platformUserTier,
-    "Subscription upgrade"
-  );
-}
-
-export async function downgradeSubscription(platformUserTier) {
-  return changeExistingSubscription(
-    APP_ENDPOINTS.platform.subscriptionDowngrade,
-    platformUserTier,
-    "Subscription downgrade"
-  );
+  return portalUrl;
 }
 
 export async function fetchSubscriptionTier(options = {}) {

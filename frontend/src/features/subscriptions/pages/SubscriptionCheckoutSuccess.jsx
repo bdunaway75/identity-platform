@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { clearPlatformApiCache } from "../../clients/services/platform";
 import { clearSubscriptionTierCache, clearPendingSubscriptionCheckout, getPendingSubscriptionCheckout } from "../services/subscription";
-import { useSubscription } from "../context/SubscriptionContext";
 import "../styles/SubscriptionCheckoutStatus.css";
 
 const REDIRECT_SECONDS = 5;
@@ -12,8 +11,6 @@ function buildCountdownDigits(seconds) {
 }
 
 export default function SubscriptionCheckoutSuccess() {
-  const navigate = useNavigate();
-  const { refreshTier } = useSubscription();
   const location = useLocation();
   const [secondsRemaining, setSecondsRemaining] = useState(REDIRECT_SECONDS);
   const [pendingCheckout] = useState(() => getPendingSubscriptionCheckout());
@@ -21,37 +18,25 @@ export default function SubscriptionCheckoutSuccess() {
   const countdownDigits = useMemo(() => buildCountdownDigits(REDIRECT_SECONDS), []);
   const customTitle = location.state?.title || "";
   const customMessage = location.state?.message || "";
-  const hasSyncedSubscriptionRef = useRef(false);
 
-  async function syncSubscriptionState() {
+  function clearSubscriptionState() {
     clearPendingSubscriptionCheckout();
     clearPlatformApiCache();
     clearSubscriptionTierCache();
-    await refreshTier();
+  }
+
+  function hardRefreshSubscriptions() {
+    clearSubscriptionState();
+    window.location.replace("/subscriptions");
   }
 
   useEffect(() => {
-    if (hasSyncedSubscriptionRef.current) {
-      return undefined;
-    }
-
-    hasSyncedSubscriptionRef.current = true;
-    let isMounted = true;
-
-    syncSubscriptionState().catch((error) => {
-      if (isMounted) {
-        console.error("Unable to refresh subscription tier after successful billing", error);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [refreshTier]);
+    clearSubscriptionState();
+  }, []);
 
   useEffect(() => {
     if (secondsRemaining <= 0) {
-      navigate("/subscriptions", { replace: true });
+      hardRefreshSubscriptions();
       return undefined;
     }
 
@@ -60,20 +45,10 @@ export default function SubscriptionCheckoutSuccess() {
     }, 1000);
 
     return () => window.clearTimeout(timeoutId);
-  }, [navigate, secondsRemaining]);
+  }, [secondsRemaining]);
 
   const title = customTitle || "Subscription active";
   const message = customMessage || "Your billing completed successfully and the subscription upgrade is confirmed.";
-
-  const handleReturnToSubscriptions = async () => {
-    try {
-      await syncSubscriptionState();
-    } catch (error) {
-      console.error("Unable to refresh subscription tier before returning", error);
-    } finally {
-      navigate("/subscriptions");
-    }
-  };
 
   return (
     <div className="subscription-checkout-page">
@@ -108,7 +83,7 @@ export default function SubscriptionCheckoutSuccess() {
           <button
             type="button"
             className="subscription-checkout-link"
-            onClick={handleReturnToSubscriptions}
+            onClick={hardRefreshSubscriptions}
           >
             Back to subscriptions
           </button>
