@@ -25,7 +25,7 @@
         </rollingPolicy>
     </appender>
 
-    <logger name="io.github.blakedunaway.authserver" level="INFO" additivity="false">
+    <logger name="io.github.blakedunaway" level="INFO" additivity="false">
         <appender-ref ref="APP_FILE" />
         <appender-ref ref="CONSOLE_ERRORS" />
     </logger>

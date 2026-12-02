@@ -4,7 +4,6 @@ import io.github.blakedunaway.authserver.TestSpec
 import io.github.blakedunaway.authserver.business.model.Authority
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel
 import io.github.blakedunaway.authserver.business.model.user.ClientUser
-import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier
 import io.github.blakedunaway.authserver.config.redis.RedisStore
@@ -63,17 +62,18 @@ class PlatformUserServiceSpec extends TestSpec {
     }
 
     @DirtiesContext
-    def "signUpPlatformUser persists hashed user and frontend-scoped role"() {
+    def "saveVerifiedPlatformUser persists hashed user and frontend-scoped role"() {
         given:
-        def request = new PlatformRegisterDto("platform@example.com", "Password123!")
+        def passwordHash = passwordEncoder.encode("Password123!")
 
         when:
-        def saved = service.signUpPlatformUser(request)
+        def saved = service.saveVerifiedPlatformUser("platform@example.com", passwordHash)
 
         then:
         saved != null
         saved.getEmail() == "platform@example.com"
         saved.getPasswordHash().startsWith("\$argon2")
+        saved.isVerified()
         saved.getAuthorities()*.getName() as Set == ["ROLE_PLATFORM_USER"] as Set
         saved.getTier() != null
         saved.getTier().getName() == "FREE"

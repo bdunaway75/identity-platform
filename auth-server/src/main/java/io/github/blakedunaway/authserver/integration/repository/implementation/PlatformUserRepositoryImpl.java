@@ -1,5 +1,7 @@
 package io.github.blakedunaway.authserver.integration.repository.implementation;
 
+
+
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.Assert;
 
 import java.util.Collections;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -83,8 +86,25 @@ public class PlatformUserRepositoryImpl implements PlatformUserRepository {
     }
 
     @Override
+    public Instant findSubscriptionSyncedAt(final UUID userId) {
+        return platformUserJpaRepository.findSubscriptionSyncedAt(userId);
+    }
+
+    @Override
     public PlatformUser loadPlatformUserById(UUID uuid) {
         return platformUserJpaRepository.findById(uuid).map(userMapper::platformUserEntityToPlatformUser).orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateTier(final UUID userId, final UUID tierId) {
+        return platformUserJpaRepository.updateTier(userId, platformUserTierJpaRepository.getReferenceById(tierId)) == 1;
+    }
+
+    @Override
+    @Transactional
+    public boolean markSubscriptionSynchronized(final UUID userId, final Instant syncedAt) {
+        return platformUserJpaRepository.markSubscriptionSynchronized(userId, syncedAt) == 1;
     }
 
     private Set<AuthorityEntity> resolveManagedAuthorities(final PlatformUser platformUser) {

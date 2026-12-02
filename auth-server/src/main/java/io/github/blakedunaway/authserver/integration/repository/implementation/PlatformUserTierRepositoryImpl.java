@@ -33,8 +33,8 @@ public class PlatformUserTierRepositoryImpl implements PlatformUserTierRepositor
     }
 
     @Override
-    public PlatformUserTier findById(String id) {
-        return platformUserTierJpaRepository.findById(UUID.fromString(id)).map(userMapper::platformUserTierEntityToPlatformUserTier).orElse(null);
+    public PlatformUserTier findById(final UUID id) {
+        return platformUserTierJpaRepository.findById(id).map(userMapper::platformUserTierEntityToPlatformUserTier).orElse(null);
     }
 
     @Override

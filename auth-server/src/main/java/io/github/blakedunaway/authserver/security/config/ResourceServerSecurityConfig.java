@@ -1,8 +1,11 @@
 package io.github.blakedunaway.authserver.security.config;
 
-import com.stripe.StripeClient;
-import com.stripe.param.v2.core.AccountCreateParams;
+import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.enums.MetaDataKeys;
+import io.github.blakedunaway.authserver.business.service.UserService;
+import io.github.blakedunaway.authserver.security.token.PlatformUserJwtAuthenticationToken;
+import io.github.blakedunaway.authserver.util.AuthorityUtility;
+import io.github.blakedunaway.billing.service.StripeService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,9 +21,9 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
@@ -42,16 +45,20 @@ public class ResourceServerSecurityConfig {
     @Bean
     SecurityFilterChain resourceApi(final HttpSecurity http,
                                     @Qualifier("platformCorsConfiguration") final CorsConfiguration corsConfiguration,
-                                    final JwtDecoder jwtDecoder) throws Exception {
+                                    final JwtDecoder jwtDecoder,
+                                    final UserService userService,
+                                    final StripeService stripeService) throws Exception {
         http.securityMatcher("/platform/**")
             .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.OPTIONS, "/platform/**")
                                                .permitAll()
                                                .requestMatchers("/platform/login",
+                                                                "/platform/subscription/checkout-return",
+                                                                "/platform/subscription/portal-return",
                                                                 "/platform/signUp",
                                                                 "/platform/demo-access-code/**",
                                                                 "/platform/credentials-expired",
-                                                                "/platform/subscription-events",
-                                                                "/platform/billing-webhook")
+                                                                "/platform/subscription/subscription-events",
+                                                                "/platform/subscription/billing-webhook")
                                                .permitAll()
                                                .anyRequest()
                                                .access((authentication, context) -> {
@@ -67,36 +74,38 @@ public class ResourceServerSecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .exceptionHandling(eh -> eh.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(jwtDecoder)
-                                                               .jwtAuthenticationConverter(platformJwtAuthenticationConverter())))
+                                                               .jwtAuthenticationConverter(platformJwtAuthenticationConverter(userService, stripeService))))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
     }
 
     @Bean
-    Converter<Jwt, AbstractAuthenticationToken> platformJwtAuthenticationConverter() {
+    Converter<Jwt, AbstractAuthenticationToken> platformJwtAuthenticationConverter(final UserService userService,
+                                                                                final StripeService stripeService) {
         final JwtGrantedAuthoritiesConverter scopeAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
 
-        final JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+        return jwt -> {
+            PlatformUser platformUser = userService.loadPlatformUserByEmail(jwt.getSubject());
+            if (platformUser == null) {
+                throw new UsernameNotFoundException("Authenticated platform user could not be resolved.");
+            }
+            platformUser = stripeService.synchronizeSubscriptionIfStale(platformUser);
+
             final Set<GrantedAuthority> authorities = new HashSet<>(scopeAuthoritiesConverter.convert(jwt));
             final List<String> claimedAuthorities = jwt.getClaimAsStringList("authorities");
             if (claimedAuthorities != null) {
                 claimedAuthorities.stream()
                                   .filter(StringUtils::isNotBlank)
-                                  .map(authority -> authority.toUpperCase())
+                                  .map(String::toUpperCase)
                                   .map(SimpleGrantedAuthority::new)
                                   .forEach(authorities::add);
             }
-            return authorities;
-        });
-        return jwtAuthenticationConverter;
-    }
-
-    @Bean
-    StripeClient stripeClient(@Value("${stripe.secret-key}") String secretKey) {
-        return StripeClient.builder()
-                           .setApiKey(secretKey)
-                           .build();
+            authorities.remove(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
+            if (!platformUser.getTier().isBaseTier()) {
+                authorities.add(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
+            }
+            return new PlatformUserJwtAuthenticationToken(jwt, authorities, platformUser.getEmail(), platformUser);
+        };
     }
 
 }

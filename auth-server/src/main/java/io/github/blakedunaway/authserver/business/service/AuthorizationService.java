@@ -8,6 +8,7 @@ import io.github.blakedunaway.authserver.integration.repository.gateway.Authoriz
 import io.github.blakedunaway.authserver.mapper.AuthorizationMapper;
 import io.github.blakedunaway.authserver.util.RedisUtility;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
@@ -30,6 +31,12 @@ public class AuthorizationService implements OAuth2AuthorizationService {
     private final AuthorizationMapper authorizationMapper;
 
     private final RedisStore redisStore;
+
+    @Value("${auth-server.authorization.attributes-ttl-buffer-ms:300000}")
+    private long attributesTtlBufferMillis;
+
+    @Value("${auth-server.authorization.attributes-ttl-default-ms:3600000}")
+    private long attributesTtlDefaultMillis;
 
     @Override
     public void save(final OAuth2Authorization src) {
@@ -71,9 +78,9 @@ public class AuthorizationService implements OAuth2AuthorizationService {
                             .map(AuthToken::getExpiresAt)
                             .filter(Objects::nonNull)
                             .max(Comparator.naturalOrder())
-                            .map(expiresAt -> Duration.between(now, expiresAt).plusMinutes(5))
+                            .map(expiresAt -> Duration.between(now, expiresAt).plusMillis(attributesTtlBufferMillis))
                             .filter(duration -> !duration.isNegative() && !duration.isZero())
-                            .orElse(Duration.ofHours(1));
+                            .orElse(Duration.ofMillis(attributesTtlDefaultMillis));
     }
 
 }

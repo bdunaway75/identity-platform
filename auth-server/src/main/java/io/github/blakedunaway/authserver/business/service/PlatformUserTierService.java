@@ -3,9 +3,13 @@ package io.github.blakedunaway.authserver.business.service;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.integration.repository.gateway.PlatformUserTierRepository;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Comparator;
+import java.util.Objects;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -17,12 +21,19 @@ public class PlatformUserTierService {
         return platformUserTierRepository.findAll();
     }
 
-    public PlatformUserTier findTierById(String tierId) {
+    public PlatformUserTier findTierById(final UUID tierId) {
         return platformUserTierRepository.findById(tierId);
     }
 
-    public PlatformUserTier findTierByStripePriceId(final String stripePriceId) {
-        return platformUserTierRepository.findByStripePriceId(stripePriceId);
+    public PlatformUserTier resolvePlatformUserTier(final String stripePriceId) {
+        return StringUtils.isBlank(stripePriceId) ? null : platformUserTierRepository.findByStripePriceId(stripePriceId);
+    }
+
+    public PlatformUserTier resolveStarterTier() {
+        return findAllTiers().stream()
+                             .filter(Objects::nonNull)
+                             .min(Comparator.comparingInt(PlatformUserTier::getTierOrder))
+                             .orElseThrow(() -> new IllegalStateException("No tier found to downgrade to"));
     }
 
 }

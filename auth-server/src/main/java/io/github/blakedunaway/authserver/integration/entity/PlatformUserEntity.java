@@ -16,6 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -81,6 +82,9 @@ public class PlatformUserEntity extends AbstractUserEntity {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "tier_id")
     private PlatformUserTierEntity tier;
+
+    @Column(name = "subscription_synced_at")
+    private Instant subscriptionSyncedAt;
 
     @Column(name = "is_demo_user")
     private boolean isDemoUser = false;

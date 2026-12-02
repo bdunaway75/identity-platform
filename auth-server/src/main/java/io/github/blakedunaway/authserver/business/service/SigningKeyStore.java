@@ -72,7 +72,7 @@ public class SigningKeyStore {
         return signingKeyRepository.save(signingKey);
     }
 
-    @Scheduled(cron = "0 0 3 */14 * ?")
+    @Scheduled(cron = "${auth-server.signing-keys.rotation-cron:0 0 3 */14 * ?}")
     public void rotateSigningKeys() {
         final SigningKey newKey = createSigningKey();
         signingKeyRepository.save(newKey);
@@ -82,7 +82,7 @@ public class SigningKeyStore {
                             .forEach(k -> signingKeyRepository.save(k.retire()));
     }
 
-    @Scheduled(cron = "0 0 0 * 1/2 ?")
+    @Scheduled(cron = "${auth-server.signing-keys.purge-cron:0 0 0 * 1/2 ?}")
     public void purgeSigningKeys() {
         signingKeyRepository.purgeInactiveKeys();
     }

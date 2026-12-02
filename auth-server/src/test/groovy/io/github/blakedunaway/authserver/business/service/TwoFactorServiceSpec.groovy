@@ -21,6 +21,8 @@ class TwoFactorServiceSpec extends Specification {
 
     def setup() {
         service.@issuer = "https://auth.example.com"
+        service.@signUpCodeTtlMillis = 300_000L
+        service.@verificationStatusTtlMillis = 300_000L
     }
 
     def "client sign up stores pending verification in redis and sends email"() {

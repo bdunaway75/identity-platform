@@ -54,6 +54,9 @@ public class ClientLoginController {
     @Value("${auth-server.frontend.client-id}")
     private String platformClientId;
 
+    @Value("${auth-server.activity.ttl-ms:900000}")
+    private long activityTtlMillis;
+
     @GetMapping("/login")
     public String login(final HttpServletRequest request, final HttpServletResponse response, final Model model) {
         final ClientRegisterDto dto = new ClientRegisterDto();
@@ -100,7 +103,7 @@ public class ClientLoginController {
         }
         redisStore.pushToList(RedisUtility.CLIENT_LOGIN_ATTRIBUTE + clientRegisterDto.getClientId(),
                               ClientUserActivity.recordActivity(clientRegisterDto.getEmail()),
-                              Duration.ofMinutes(15));
+                              Duration.ofMillis(activityTtlMillis));
         try {
             final Authentication result = authenticationManager.authenticate(clientRegisterDto.toAuthenticationToken());
             authSessionHandler.successfulAuthentication(request, response, result);
@@ -149,7 +152,7 @@ public class ClientLoginController {
         final PendingVerification pendingVerification = twoFactorService.sendClientSignUpVerification(clientRegisterDto);
         redisStore.pushToList(RedisUtility.CLIENT_SIGNUP_ATTRIBUTE + clientRegisterDto.getClientId(),
                               ClientUserActivity.recordActivity(clientRegisterDto.getEmail()),
-                              Duration.ofMinutes(15));
+                              Duration.ofMillis(activityTtlMillis));
         return "redirect:" + UriComponentsBuilder.fromPath("/two-factor/pending")
                                                  .queryParam("session", pendingVerification.sessionId())
                                                  .queryParam("email", pendingVerification.emailAddress())

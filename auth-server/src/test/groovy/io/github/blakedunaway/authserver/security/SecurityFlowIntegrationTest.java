@@ -7,6 +7,7 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.SignedJWT;
 import com.stripe.StripeClient;
+import io.github.blakedunaway.billing.service.StripeService;
 import io.github.blakedunaway.authserver.business.api.dto.request.RegisteredClientRequest;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
@@ -17,7 +18,7 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.EmailService;
 import io.github.blakedunaway.authserver.business.service.UserService;
-import io.github.blakedunaway.authserver.config.app.Application;
+import io.github.blakedunaway.config.Application;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.integration.entity.DemoAccessCodeEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
@@ -149,12 +150,17 @@ public class SecurityFlowIntegrationTest {
     private StripeClient stripeClient;
 
     @MockitoBean
+    private StripeService stripeService;
+
+    @MockitoBean
     private EmailService emailService;
 
     private final Map<String, Object> redisValues = new HashMap<>();
 
     @BeforeEach
     void setUpRedisStore() {
+        when(stripeService.synchronizeSubscriptionIfStale(any(PlatformUser.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         redisValues.clear();
         when(redisStore.get(anyString())).thenAnswer(invocation -> redisValues.get(invocation.getArgument(0, String.class)));
         doAnswer(invocation -> {
@@ -304,7 +310,7 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void platformLoginWithExpiredCredentialsRedirectsToCredentialsExpiredPage() throws Exception {
+    void platformLoginWithExpiredCredentialsShowsLoginValidationError() throws Exception {
         final String email = uniqueEmail("platform-cred-expired");
         final String password = "Password123!";
 
@@ -327,17 +333,13 @@ public class SecurityFlowIntegrationTest {
                                                                 .with(csrf())
                                                                 .param("email", email)
                                                                 .param("password", password))
-                                               .andExpect(status().is3xxRedirection())
+                                               .andExpect(status().isOk())
+                                               .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view().name("login"))
                                                .andReturn();
 
-        final String credentialsRedirectLocation = loginRedirect.getResponse().getHeader("Location");
-        final UriComponents credentialsUri = UriComponentsBuilder.fromUriString(credentialsRedirectLocation)
-                                                                 .build();
-
-        assertThat(credentialsUri.getPath()).isEqualTo("/platform/credentials-expired");
-        assertThat(credentialsUri.getQueryParams().getFirst("email")).isEqualTo(email);
-        assertThat(credentialsRedirectLocation)
-                .contains("error=Your%20password%20has%20expired.%20Choose%20a%20new%20one%20to%20continue.");
+        final org.springframework.validation.BindingResult errors = (org.springframework.validation.BindingResult)
+                loginRedirect.getModelAndView().getModel().get("org.springframework.validation.BindingResult.platformRegisterDto");
+        assertThat(errors.getGlobalError().getCode()).isEqualTo("validation.auth.credentialsExpired");
     }
 
     @Test
@@ -395,17 +397,13 @@ public class SecurityFlowIntegrationTest {
                                                                 .param("email", email)
                                                                 .param("password", oldPassword)
                                                                 .param("clientId", clientId))
-                                               .andExpect(status().is3xxRedirection())
+                                               .andExpect(status().isOk())
+                                               .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view().name("login"))
                                                .andReturn();
 
-        final String credentialsRedirectLocation = loginRedirect.getResponse().getHeader("Location");
-        final UriComponents credentialsUri = UriComponentsBuilder.fromUriString(credentialsRedirectLocation)
-                                                                 .build();
-        assertThat(credentialsUri.getPath()).isEqualTo("/credentials-expired");
-        assertThat(credentialsUri.getQueryParams().getFirst("email")).isEqualTo(email);
-        assertThat(credentialsUri.getQueryParams().getFirst("clientId")).isEqualTo(clientId);
-        assertThat(credentialsRedirectLocation)
-                .contains("error=Your%20password%20has%20expired.%20Choose%20a%20new%20one%20to%20continue.");
+        final org.springframework.validation.BindingResult errors = (org.springframework.validation.BindingResult)
+                loginRedirect.getModelAndView().getModel().get("org.springframework.validation.BindingResult.registerDto");
+        assertThat(errors.getGlobalError().getCode()).isEqualTo("validation.auth.credentialsExpired");
 
         final MvcResult passwordResetRedirect = mockMvc.perform(post("/credentials-expired")
                                                                         .with(csrf())

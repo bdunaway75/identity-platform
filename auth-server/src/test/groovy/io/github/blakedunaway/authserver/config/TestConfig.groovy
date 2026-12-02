@@ -2,7 +2,6 @@ package io.github.blakedunaway.authserver.config
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import io.github.blakedunaway.authserver.config.redis.RedisStore
 import jakarta.persistence.EntityManagerFactory
 import jakarta.validation.Validator
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -26,13 +25,21 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean
 import javax.sql.DataSource
 
 @TestConfiguration
-@EnableJpaRepositories(basePackages = "io.github.blakedunaway.authserver.integration.repository.jpa")
+@EnableJpaRepositories(basePackages = [
+        "io.github.blakedunaway.authserver.integration.repository.jpa",
+        "io.github.blakedunaway.billing.integration.repository.jpa"
+])
 @ComponentScan([
         "io.github.blakedunaway.authserver.integration.repository",
         "io.github.blakedunaway.authserver.mapper",
+        "io.github.blakedunaway.billing.mapper",
+        "io.github.blakedunaway.billing.integration.repository.implementation",
         "io.github.blakedunaway.authserver.security.token"
 ])
-@EntityScan(basePackages = "io.github.blakedunaway.authserver.integration.entity")
+@EntityScan(basePackages = [
+        "io.github.blakedunaway.authserver.integration.entity",
+        "io.github.blakedunaway.billing.integration.entity"
+])
 @PropertySource("classpath:application.properties")
 @EnableTransactionManagement
 class TestConfig {
@@ -66,7 +73,8 @@ class TestConfig {
     LocalContainerEntityManagerFactoryBean entityManagerFactory(final DataSource dataSource) {
         LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
         factoryBean.setDataSource(dataSource);
-        factoryBean.setPackagesToScan("io.github.blakedunaway.authserver.integration.entity");
+        factoryBean.setPackagesToScan("io.github.blakedunaway.authserver.integration.entity",
+                                     "io.github.blakedunaway.billing.integration.entity");
 
         HibernateJpaVendorAdapter vendor = new HibernateJpaVendorAdapter();
         vendor.setGenerateDdl(true);
@@ -75,6 +83,8 @@ class TestConfig {
         Properties jpaProps = new Properties();
 
         jpaProps.put("hibernate.hbm2ddl.auto", "create-drop");
+        jpaProps.put("hibernate.default_schema", "auth");
+        jpaProps.put("hibernate.hbm2ddl.create_namespaces", "true");
         factoryBean.setJpaProperties(jpaProps);
         return factoryBean;
     }

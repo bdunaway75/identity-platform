@@ -73,6 +73,7 @@ public class UserMapper {
                            .verified(platformUserEntity.isVerified())
                            .userAttributes(platformUserEntity.getUserAttributes())
                            .tier(platformUserTierEntityToPlatformUserTier(platformUserEntity.getTier()))
+                           .subscriptionSyncedAt(platformUserEntity.getSubscriptionSyncedAt())
                            .email(platformUserEntity.getEmail())
                            .passwordHash(platformUserEntity.getPasswordHash())
                            .createdAt(platformUserEntity.getCreatedAt())
@@ -129,6 +130,7 @@ public class UserMapper {
                                                                              platformUser.isExpired(),
                                                                              platformUser.isCredentialsExpired());
         platformUserEntity.setTier(platformUserTierToPlatformUserTierEntity(platformUser.getTier()));
+        platformUserEntity.setSubscriptionSyncedAt(platformUser.getSubscriptionSyncedAt());
         return platformUserEntity;
     }
 
