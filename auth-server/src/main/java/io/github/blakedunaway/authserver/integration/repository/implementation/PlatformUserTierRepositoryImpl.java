@@ -44,4 +44,16 @@ public class PlatformUserTierRepositoryImpl implements PlatformUserTierRepositor
                                             .orElse(null);
     }
 
+    @Override
+    @Transactional
+    public boolean updateStripePriceId(final UUID tierId, final String stripePriceId) {
+        return platformUserTierJpaRepository.updateStripePriceId(tierId, stripePriceId) == 1;
+    }
+
+    @Override
+    @Transactional
+    public PlatformUserTier save(final PlatformUserTier tier) {
+        return userMapper.platformUserTierEntityToPlatformUserTier(platformUserTierJpaRepository.saveAndFlush(userMapper.platformUserTierToPlatformUserTierEntity(tier)));
+    }
+
 }

@@ -133,7 +133,22 @@ class StripeSubscriptionServiceSpec extends TestSpec {
         activeSubscriptions = [subscription('sub_current', pro, 200)]
         stripe.findActiveSubscriptionsByCustomerId(customerId) >> { currentSubscriptions() }
         stripe.getPriceIdFromSubscription(_) >> { callRealMethod() }
+        stripe.resolvePlatformUserTier(_) >> { String priceId -> tiers.resolvePlatformUserTier(priceId) }
         stripe.processDuplicateSubscriptions(_) >> { callRealMethod() }
+    }
+
+    def 'a synchronized Stripe price ID is persisted without changing the tier fields'() {
+        given:
+        def priceId = 'price_synced_' + UUID.randomUUID()
+
+        when:
+        tiers.updateStripePriceId(starter.id, priceId)
+
+        then:
+        tierRepository.findById(starter.id).orElseThrow().stripPriceId == priceId
+        tiers.resolvePlatformUserTier(priceId).id == starter.id
+        tiers.findTierById(starter.id).name == starter.name
+        tiers.findTierById(starter.id).price == starter.price
     }
 
     def 'customer lookup loads only the billing user id and tier order in one SQL statement'() {

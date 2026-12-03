@@ -41,7 +41,7 @@ public class StripeSubscriptionEventHandler extends StripeEventHandler<StripeSub
                     targetTier = platformUserTierService.resolveStarterTier();
                 } else {
                     priceId = stripeService.getPriceIdFromSubscription(subscriptions.getFirst());
-                    targetTier = platformUserTierService.resolvePlatformUserTier(priceId);
+                    targetTier = stripeService.resolvePlatformUserTier(priceId);
                 }
                 final StripeSubscriptionContext context = new StripeSubscriptionContext(metaData, user, targetTier);
                 super.validate(context);

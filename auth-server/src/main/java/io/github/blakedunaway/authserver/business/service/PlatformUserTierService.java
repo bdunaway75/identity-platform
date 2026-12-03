@@ -5,6 +5,7 @@ import io.github.blakedunaway.authserver.integration.repository.gateway.Platform
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.util.Assert;
 
 import java.util.List;
 import java.util.Comparator;
@@ -25,8 +26,20 @@ public class PlatformUserTierService {
         return platformUserTierRepository.findById(tierId);
     }
 
+    public PlatformUserTier saveTier(final PlatformUserTier tier) {
+        return platformUserTierRepository.save(tier);
+    }
+
     public PlatformUserTier resolvePlatformUserTier(final String stripePriceId) {
         return StringUtils.isBlank(stripePriceId) ? null : platformUserTierRepository.findByStripePriceId(stripePriceId);
+    }
+
+    public void updateStripePriceId(final UUID tierId, final String stripePriceId) {
+        Assert.notNull(tierId, "Tier ID is required");
+        Assert.hasText(stripePriceId, "Stripe price ID is required");
+        if (!platformUserTierRepository.updateStripePriceId(tierId, stripePriceId)) {
+            throw new IllegalStateException("Platform user tier not found: " + tierId);
+        }
     }
 
     public PlatformUserTier resolveStarterTier() {
