@@ -150,9 +150,7 @@ public class PlatformUser extends AbstractUser {
     public boolean isPlatformAdmin() {
         return getAuthorities() != null
                && getAuthorities().stream()
-                                  .map(Authority::getName)
-                                  .collect(Collectors.toSet())
-                                  .containsAll(Set.of("ROLE_PLATFORM_ADMIN", "PLATFORM_ADMIN_ACCESS"));
+                                  .anyMatch(authority -> "ROLE_PLATFORM_ADMIN".equals(authority.getName()));
     }
 
     public boolean canUpgradeTo(final PlatformUserTier requestedTier) {

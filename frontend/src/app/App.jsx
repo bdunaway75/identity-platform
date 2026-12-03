@@ -19,6 +19,7 @@ import SubscriptionCheckoutCancel from "../features/subscriptions/pages/Subscrip
 import Docs from "../features/docs/pages/Docs";
 import RoadMap from "../features/docs/pages/RoadMap.jsx";
 import Admin from "../features/admin/pages/Admin";
+
 import NonAuthPageLayout from "./layout/NonAuthPageLayout.jsx";
 import {SubscriptionProvider, useSubscription} from "../features/subscriptions/context/SubscriptionContext";
 import { userManager } from "../features/auth/services/oidc";
@@ -203,6 +204,7 @@ export default function App() {
                         path="/admin"
                         element={<Admin/>}
                     />
+
                 </Route>
             </Route>
         </Routes>

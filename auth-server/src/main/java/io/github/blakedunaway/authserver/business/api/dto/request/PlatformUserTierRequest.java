@@ -10,39 +10,50 @@ import java.util.UUID;
 public record PlatformUserTierRequest(
         @NotBlank
         String name,
-        @NotNull @Min(0)
+
+        @NotNull
+        @Min(0)
         Integer price,
 
         String description,
 
-        @NotNull @Min(0)
-        Integer tierOrder,
-
-        @NotNull @Min(0)
+        @NotNull
+        @Min(0)
         Integer allowedNumberOfRegisteredClients,
 
-        @NotNull @Min(0)
+        @NotNull
+        @Min(0)
         Integer allowedNumberOfGlobalUsers,
 
-        @NotNull @Min(0)
+        @NotNull
+        @Min(0)
         Integer allowedNumberOfGlobalScopes,
 
-        @NotNull @Min(0) Integer allowedNumberOfGlobalAuthorities
+        @NotNull
+        @Min(0)
+        Integer allowedNumberOfGlobalAuthorities,
+
+        @NotNull
+        Boolean active,
+
+        @NotNull
+        Boolean baseTier
 ) {
 
-
     public PlatformUserTier toModel() {
-        return this.toModel(null,null);
+        return this.toModel(null, null, null);
     }
 
-    public PlatformUserTier toModel(final UUID id, final String stripePriceId) {
+    public PlatformUserTier toModel(final UUID id, final String stripePriceId, final String stripeProductId) {
         return PlatformUserTier.builder()
                                .id(id)
                                .stripePriceId(stripePriceId)
+                               .stripeProductId(stripeProductId)
+                               .active(active)
+                               .baseTier(baseTier)
                                .name(name)
                                .price(price)
                                .description(description)
-                               .tierOrder(tierOrder)
                                .allowedNumberOfRegisteredClients(allowedNumberOfRegisteredClients)
                                .allowedNumberOfGlobalUsers(allowedNumberOfGlobalUsers)
                                .allowedNumberOfGlobalScopes(allowedNumberOfGlobalScopes)

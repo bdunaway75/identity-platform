@@ -5,10 +5,6 @@ import { useSearchParams } from "react-router-dom";
 import "../../clients/styles/Clients.css";
 import "../styles/Subscriptions.css";
 
-function normalizeTierKey(value) {
-  return String(value ?? "").trim().toLowerCase();
-}
-
 function formatPrice(price) {
   const numericPrice = Number(price || 0);
   return numericPrice <= 0 ? "$0/mo" : `$${numericPrice}/mo`;
@@ -70,7 +66,7 @@ function buildDowngradeConsequences(plan, usage) {
 
 export default function Subscriptions() {
   const {
-    tierName,
+    tierId,
     tiers,
     isDemoUser,
     limits,
@@ -82,7 +78,6 @@ export default function Subscriptions() {
   const [checkoutError, setCheckoutError] = useState(() => searchParams.get("message") || "");
   const [pendingPlanId, setPendingPlanId] = useState("");
   const [pendingActionLabel, setPendingActionLabel] = useState("");
-  const currentTierKey = normalizeTierKey(tierName);
   const totalUsers = Number(usage?.globalUsers || 0);
   const totalClients = Number(usage?.registeredClients || 0);
   const totalScopes = Number(usage?.globalScopes || 0);
@@ -90,13 +85,11 @@ export default function Subscriptions() {
   const allowedUsers = Number(limits?.globalUsers || 0);
   const allowedClients = Number(limits?.registeredClients || 0);
   const sortedTiers = [...(Array.isArray(tiers) ? tiers : [])].sort((left, right) =>
-    Number(left?.tierOrder ?? left?.price ?? 0) - Number(right?.tierOrder ?? right?.price ?? 0)
+    Number(left.price) - Number(right.price)
   );
-  const currentTier = sortedTiers.find((tier) => normalizeTierKey(tier?.name) === currentTierKey) ?? null;
+  const currentTier = sortedTiers.find((tier) => tier.id === tierId) ?? null;
   const visibleTiers = sortedTiers;
-  const currentTierOrder = Number(
-    currentTier?.tierOrder ?? currentTier?.price ?? 0
-  );
+  const currentTierPrice = Number(currentTier?.price ?? 0);
   const isWorking = pendingPlanId.length > 0;
 
   if (status === "loading") {
@@ -113,8 +106,7 @@ export default function Subscriptions() {
       return;
     }
     const planId = String(plan?.id ?? plan?.name ?? "").trim();
-    const planKey = normalizeTierKey(plan?.name);
-    const isCurrentPlan = planKey === currentTierKey;
+    const isCurrentPlan = plan.id === tierId;
     const canChangePlan = String(plan?.stripePriceId ?? "").trim().length > 0;
 
     if (isCurrentPlan || !canChangePlan) {
@@ -161,11 +153,11 @@ export default function Subscriptions() {
           {visibleTiers.map((plan) => {
             const planId = String(plan?.id ?? plan?.name ?? "").trim();
             const isPendingPlan = planId.length > 0 && planId === pendingPlanId;
-            const isCurrentPlan = normalizeTierKey(plan?.name) === currentTierKey;
-            const isSelectedPlan = normalizeTierKey(plan?.name) === currentTierKey;
-            const planTierOrder = Number(plan?.tierOrder ?? plan?.price ?? 0);
-            const isHigherTier = planTierOrder > currentTierOrder;
-            const isLowerTier = planTierOrder < currentTierOrder;
+            const isCurrentPlan = plan.id === tierId;
+            const isSelectedPlan = plan.id === tierId;
+            const planPrice = Number(plan.price);
+            const isHigherTier = planPrice > currentTierPrice;
+            const isLowerTier = planPrice < currentTierPrice;
             const canCheckoutPlan = !isSelectedPlan && String(plan?.stripePriceId ?? "").trim().length > 0;
             const cardHoverable = !isSelectedPlan && !isDemoUser;
             const cardClickable = canCheckoutPlan && !isDemoUser;

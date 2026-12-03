@@ -5,6 +5,8 @@ import { Navigate } from "react-router-dom";
 import { fetchAdminDashboard } from "../../clients/services/platform";
 import "../../clients/styles/Clients.css";
 import "../../home/styles/Home.css";
+import AdminTiers from "../components/AdminTiers";
+import "../styles/Admin.css";
 
 export default function Admin() {
   const { isAdmin, status } = useSubscription();
@@ -70,7 +72,7 @@ export default function Admin() {
   }
 
   return (
-    <div className="clients-page">
+    <div className="clients-page admin-page">
       <div className="client-shell">
         <div className="client-header">
           <div className="client-header-copy">
@@ -81,73 +83,71 @@ export default function Admin() {
           </div>
         </div>
 
-        <div className="dashboard-layout">
-          <section className="client-card client-card-primary dashboard-overview-card">
+        <div className="dashboard-layout admin-demo-layout">
+          <section className="client-card admin-demo-card">
             <div className="client-card-header">
-              <div>
-                <div className="client-card-kicker">Demo access code useage</div>
-              </div>
-
+              <div className="client-card-kicker">Demo access code usage</div>
             </div>
-
-            <div className="client-card-contents dashboard-card-contents">
-              <div className="client-summary-grid dashboard-summary-grid dashboard-summary-grid-3">
-                <div className="client-summary-tile">
-                  <div className="client-summary-label">Total available codes</div>
-                  <div className="client-summary-value">{isLoading ? "..." : summary.totalCodes}</div>
-                </div>
-                <div className="client-summary-tile">
-                  <div className="client-summary-label">Total amount of uses acrossed codes</div>
-                  <div className="client-summary-value">{isLoading ? "..." : summary.totalUses}</div>
-                </div>
-                <div className="client-summary-tile">
-                  <div className="client-summary-label">Total amount of allowed uses acrossed all codes</div>
-                  <div className="client-summary-value">{isLoading ? "..." : summary.totalCapacity}</div>
-                </div>
-              </div>
-
-              <div className="client-card client-card-secondary">
-                <div className="client-card-contents">
-                  <div className="dashboard-activity-section">
-                    <div className="dashboard-activity-table-shell">
-                      <div className="dashboard-activity-table-head" role="row">
-                        <span role="columnheader">Access code</span>
-                        <span role="columnheader">Usage</span>
-                        <span role="columnheader">Limit</span>
-                      </div>
-
-                      {isLoading ? (
-                        <div className="dashboard-activity-empty">Loading demo access codes...</div>
-                      ) : error ? (
-                        <div className="dashboard-activity-empty">{error}</div>
-                      ) : demoCodes.length === 0 ? (
-                        <div className="dashboard-activity-empty">No demo access codes were returned.</div>
-                      ) : (
-                        <div className="dashboard-activity-table-scroll">
-                          <div className="dashboard-activity-table-body">
-                            {demoCodes.map((code) => (
-                              <div className="dashboard-activity-row" key={code.accessCode}>
-                                <div className="dashboard-activity-cell dashboard-activity-cell-user">
-                                  <div className="dashboard-activity-title">{code.accessCode}</div>
-                                </div>
-                                <div className="dashboard-activity-cell dashboard-activity-cell-time">
-                                  {code.useCount} used
-                                </div>
-                                <div className="dashboard-activity-cell dashboard-activity-cell-action">
-                                  <span className="dashboard-activity-open-muted">{code.useLimit}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+            <div className="client-card-contents admin-demo-table">
+              <div className="dashboard-activity-section">
+                <div className="dashboard-activity-table-shell">
+                  <div className="dashboard-activity-table-head" role="row">
+                    <span role="columnheader">Access code</span>
+                    <span role="columnheader">Usage</span>
+                    <span role="columnheader">Limit</span>
                   </div>
+
+                  {isLoading ? (
+                    <div className="dashboard-activity-empty">Loading demo access codes...</div>
+                  ) : error ? (
+                    <div className="dashboard-activity-empty">{error}</div>
+                  ) : demoCodes.length === 0 ? (
+                    <div className="dashboard-activity-empty">No demo access codes were returned.</div>
+                  ) : (
+                    <div className="dashboard-activity-table-scroll">
+                      <div className="dashboard-activity-table-body">
+                        {demoCodes.map((code) => (
+                          <div className="dashboard-activity-row" key={code.accessCode}>
+                            <div className="dashboard-activity-cell dashboard-activity-cell-user">
+                              <div className="dashboard-activity-title">{code.accessCode}</div>
+                            </div>
+                            <div className="dashboard-activity-cell dashboard-activity-cell-time">
+                              {code.useCount} used
+                            </div>
+                            <div className="dashboard-activity-cell dashboard-activity-cell-action">
+                              <span className="dashboard-activity-open-muted">{code.useLimit}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </section>
+
+          <section className="client-card admin-demo-card">
+            <div className="client-card-header">
+              <div className="client-card-kicker">Usage statistics</div>
+            </div>
+            <div className="client-card-contents admin-demo-summary">
+              <div className="client-summary-tile">
+                <div className="client-summary-label">Total available codes</div>
+                <div className="client-summary-value">{isLoading ? "..." : summary.totalCodes}</div>
+              </div>
+              <div className="client-summary-tile">
+                <div className="client-summary-label">Total uses across all codes</div>
+                <div className="client-summary-value">{isLoading ? "..." : summary.totalUses}</div>
+              </div>
+              <div className="client-summary-tile">
+                <div className="client-summary-label">Total allowed uses across all codes</div>
+                <div className="client-summary-value">{isLoading ? "..." : summary.totalCapacity}</div>
+              </div>
+            </div>
+          </section>
         </div>
+        <AdminTiers />
       </div>
     </div>
   );

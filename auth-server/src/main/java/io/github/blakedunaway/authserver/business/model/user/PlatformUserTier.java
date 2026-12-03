@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.util.UUID;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PlatformUserTier {
 
@@ -16,13 +16,18 @@ public final class PlatformUserTier {
 
     private final String stripePriceId;
 
+    private final String stripeProductId;
+
+    @Builder.Default
+    private final boolean active = true;
+
+    private final boolean baseTier;
+
     private final String name;
 
     private final int price;
 
     private final String description;
-
-    private final int tierOrder;
 
     private final int allowedNumberOfRegisteredClients;
 
@@ -33,19 +38,15 @@ public final class PlatformUserTier {
     private final int allowedNumberOfGlobalAuthorities;
 
     public boolean isHigherThan(final PlatformUserTier other) {
-        return other != null && tierOrder > other.getTierOrder();
+        return other != null && price > other.getPrice();
     }
 
     public boolean isLowerThan(final PlatformUserTier other) {
-        return other != null && tierOrder < other.getTierOrder();
+        return other != null && price < other.getPrice();
     }
 
     public boolean isSameTier(final PlatformUserTier other) {
-        return other != null && tierOrder == other.getTierOrder();
-    }
-
-    public boolean isBaseTier() {
-        return tierOrder == 0;
+        return other != null && id != null && id.equals(other.getId());
     }
 
 }

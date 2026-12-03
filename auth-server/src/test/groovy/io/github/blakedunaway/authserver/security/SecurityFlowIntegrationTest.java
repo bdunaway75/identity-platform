@@ -222,15 +222,39 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void platformPaidEndpointRejectsJwtWithoutPaidAuthority() throws Exception {
+    void platformPaidEndpointRejectsBaseTier() throws Exception {
         final String email = uniqueEmail("platform-no-paid");
         savePlatformUser(email, "Password123!");
+        userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), resolvePlatformUserTier("FREE").getId());
 
         mockMvc.perform(post("/platform/api/users")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void platformPaidEndpointAcceptsPaidTierWithoutStaleClaim() throws Exception {
+        final String email = uniqueEmail("platform-paid-price");
+        savePlatformUser(email, "Password123!");
+        mockMvc.perform(post("/platform/api/users")
+                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                        .contentType(MediaType.APPLICATION_JSON).content("[]"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void baseFlagRemovesPaidAccessEvenWhenTierHasANonzeroPrice() throws Exception {
+        final String email = uniqueEmail("platform-explicit-base");
+        savePlatformUser(email, "Password123!");
+        final PlatformUserTierEntity base = platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(
+                null, null, "Explicit base", 743, "Base flag controls access", 1, 100, 20, 20, true, null, true));
+        userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), base.getTierId());
+        mockMvc.perform(post("/platform/api/users")
+                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")))
+                        .contentType(MediaType.APPLICATION_JSON).content("[]"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -834,6 +858,9 @@ public class SecurityFlowIntegrationTest {
     }
 
     private void ensureBasicTierExists() {
+        if (platformUserTierJpaRepository.findByTierPrice(0).isEmpty()) {
+            platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(null, null, "FREE", 0, "Free tier", 1, 100, 20, 20, true, null, true));
+        }
         if (platformUserTierJpaRepository.findByTierNameIgnoreCase("BASIC").isPresent()) {
             return;
         }
@@ -844,12 +871,11 @@ public class SecurityFlowIntegrationTest {
                 "BASIC",
                 15,
                 "A starter production tier for smaller teams that need a few clients and enough room for regular user activity.",
-                1,
                 3,
                 300,
                 25,
-                25
-        ));
+                25, true, null
+        , false));
     }
 
     private PlatformUserTier resolvePlatformUserTier(final String tierName) {
@@ -860,8 +886,8 @@ public class SecurityFlowIntegrationTest {
                                .stripePriceId(tierEntity.getStripPriceId())
                                .name(tierEntity.getTierName())
                                .price(tierEntity.getTierPrice())
+                               .baseTier(tierEntity.isBaseTier())
                                .description(tierEntity.getTierDescription())
-                               .tierOrder(tierEntity.getTierOrder())
                                .allowedNumberOfRegisteredClients(tierEntity.getAllowedNumberOfRegisteredClients())
                                .allowedNumberOfGlobalUsers(tierEntity.getAllowedNumberOfGlobalUsers())
                                .allowedNumberOfGlobalScopes(tierEntity.getAllowedNumberOfGlobalScopes())
