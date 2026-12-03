@@ -9,10 +9,6 @@ on:
 env:
   FRONTEND_IMAGE: bdunaway296/identity-platform-nginx
   AUTH_SERVER_IMAGE: bdunaway296/identity-platform-auth-server
-  VITE_AUTH_SERVER_ORIGIN: ${{ vars.VITE_AUTH_SERVER_ORIGIN }}
-  VITE_FRONTEND_ORIGIN: ${{ vars.VITE_FRONTEND_ORIGIN }}
-  VITE_OIDC_CLIENT_ID: ${{ vars.VITE_OIDC_CLIENT_ID }}
-  VITE_BETA_MODE: ${{ vars.VITE_BETA_MODE }}
 
 jobs:
   build-and-push:
@@ -42,11 +38,6 @@ jobs:
           tags: |
             ${{ env.FRONTEND_IMAGE }}:latest
             ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
-          build-args: |
-            VITE_AUTH_SERVER_ORIGIN=${{ env.VITE_AUTH_SERVER_ORIGIN }}
-            VITE_FRONTEND_ORIGIN=${{ env.VITE_FRONTEND_ORIGIN }}
-            VITE_OIDC_CLIENT_ID=${{ env.VITE_OIDC_CLIENT_ID }}
-            VITE_BETA_MODE=${{ env.VITE_BETA_MODE }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
 
