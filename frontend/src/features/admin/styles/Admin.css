@@ -1,0 +1,25 @@
+.admin-page .admin-demo-layout {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.admin-page .admin-demo-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.admin-page .admin-demo-summary {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.admin-page .admin-demo-table {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+@media (max-width: 800px) {
+  .admin-page .admin-demo-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

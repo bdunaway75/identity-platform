@@ -40,6 +40,10 @@ Local environment user credentials
 -email: local@example.com
 -password: LocalDev123!
 
+Admin:
+-email: admin@example.com
+-password: LocalDev123!
+
 Stripe Testing environment card detail
 
 -Number: 4242 4242 4242 4242
