@@ -222,12 +222,28 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void platformPaidEndpointRejectsJwtWithoutPaidAuthority() throws Exception {
+    void platformPaidEndpointAllowsPaidTierWithoutPaidJwtAuthority() throws Exception {
         final String email = uniqueEmail("platform-no-paid");
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(post("/platform/api/users")
                                 .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("[]"))
+               .andExpect(status().isOk());
+    }
+
+    @Test
+    void platformPaidEndpointRejectsFreeTierDespitePaidJwtAuthority() throws Exception {
+        final String email = uniqueEmail("platform-free-paid-claim");
+        savePlatformUser(email, "Password123!");
+        final PlatformUserTierEntity freeTier = platformUserTierJpaRepository.save(new PlatformUserTierEntity(
+                null, null, uniqueEmail("free-tier"), 0, "Free tier", 0, 0, 0, 0, 0));
+        userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), freeTier.getTierId());
+
+        mockMvc.perform(post("/platform/api/users")
+                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID,
+                                        List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                .andExpect(status().isForbidden());
