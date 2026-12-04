@@ -19,10 +19,6 @@ public record PlatformUserTierRequest(
 
         @NotNull
         @Min(0)
-        Integer tierOrder,
-
-        @NotNull
-        @Min(0)
         Integer allowedNumberOfRegisteredClients,
 
         @NotNull
@@ -38,7 +34,10 @@ public record PlatformUserTierRequest(
         Integer allowedNumberOfGlobalAuthorities,
 
         @NotNull
-        Boolean active
+        Boolean active,
+
+        @NotNull
+        Boolean baseTier
 ) {
 
 
@@ -52,10 +51,10 @@ public record PlatformUserTierRequest(
                                .stripePriceId(stripePriceId)
                                .stripeProductId(stripeProductId)
                                .active(active)
+                               .baseTier(baseTier)
                                .name(name)
                                .price(price)
                                .description(description)
-                               .tierOrder(tierOrder)
                                .allowedNumberOfRegisteredClients(allowedNumberOfRegisteredClients)
                                .allowedNumberOfGlobalUsers(allowedNumberOfGlobalUsers)
                                .allowedNumberOfGlobalScopes(allowedNumberOfGlobalScopes)

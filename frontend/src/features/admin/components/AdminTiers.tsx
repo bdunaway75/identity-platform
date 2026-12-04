@@ -19,7 +19,6 @@ const limitFields = [
 
 const numberFields = [
     { name: "price", label: "Monthly price (USD)" },
-    { name: "tierOrder", label: "Tier order" },
     ...limitFields,
 ] as const;
 
@@ -88,7 +87,7 @@ export default function AdminTiers() {
         if (!draft) return;
         if (!draft.name.trim() || numberFields.some(({ name }) =>
             !Number.isInteger(draft[name]) || draft[name] < 0)) {
-            setEditError("Enter a name and nonnegative whole numbers for the price, tier order, and limits.");
+            setEditError("Enter a name and nonnegative whole numbers for the price and limits.");
             return;
         }
         setBusy(true);
@@ -102,6 +101,9 @@ export default function AdminTiers() {
                 : [...current, saved]);
             setEditorOpen(false);
             setMessage(editing ? "Tier saved. Synchronize with Stripe to publish its changes." : "Tier added. Synchronize with Stripe to publish it.");
+            await fetchAdminTiers().then(setTiers).catch((failure) => {
+                setError(errorMessage(failure, "Tier saved, but the updated tiers could not be loaded."));
+            });
         } catch (failure) {
             setEditError(errorMessage(failure, "Unable to save the tier."));
         } finally {
@@ -127,7 +129,7 @@ export default function AdminTiers() {
         }
     }
 
-    const sortedTiers = [...tiers].sort((left, right) => left.tierOrder - right.tierOrder);
+    const sortedTiers = [...tiers].sort((left, right) => left.price - right.price);
 
     return (
         <div className="admin-tiers">
@@ -166,7 +168,7 @@ export default function AdminTiers() {
                                         ))}
                                     </div>
                                     <div className="admin-tier-stripe-status">
-                                        {tier.stripePriceId ? "Linked to Stripe" : "Not yet synchronized"}
+                                        {tier.baseTier && "Base tier · "}{tier.stripePriceId ? "Linked to Stripe" : "Not yet synchronized"}
                                     </div>
                                     <Button variant="secondary" disabled={busy} onClick={() => editTier(tier)}>
                                         Edit
@@ -198,6 +200,14 @@ export default function AdminTiers() {
                                     <div>
                                         <div className="client-checkbox-label">Active</div>
                                         <div className="client-checkbox-description">Available for new subscriptions after synchronizing with Stripe.</div>
+                                    </div>
+                                </label>
+                                <label className="client-checkbox">
+                                    <Checkbox checked={draft.baseTier}
+                                        onChange={(event) => setDraft({ ...draft, baseTier: event.currentTarget.checked })} />
+                                    <div>
+                                        <div className="client-checkbox-label">Base tier</div>
+                                        <div className="client-checkbox-description">Assigned when an account has no active subscription. Selecting this replaces the current base tier.</div>
                                     </div>
                                 </label>
                                 <TextInput label="Name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} />

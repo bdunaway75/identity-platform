@@ -1,9 +1,9 @@
 export interface PlatformUserTierDto {
     name: string;
     active: boolean;
+    baseTier: boolean;
     price: number;
     description: string | null;
-    tierOrder: number;
     allowedNumberOfRegisteredClients: number;
     allowedNumberOfGlobalUsers: number;
     allowedNumberOfGlobalScopes: number;
@@ -18,9 +18,9 @@ export function createPlatformUserTier(): PlatformUserTierDto {
     return {
         name: "",
         active: true,
+        baseTier: false,
         price: 0,
         description: "",
-        tierOrder: 0,
         allowedNumberOfRegisteredClients: 0,
         allowedNumberOfGlobalUsers: 0,
         allowedNumberOfGlobalScopes: 0,

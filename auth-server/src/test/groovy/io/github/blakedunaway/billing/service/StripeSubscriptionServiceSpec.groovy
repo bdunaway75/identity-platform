@@ -120,7 +120,7 @@ class StripeSubscriptionServiceSpec extends TestSpec {
         registeredClients.findRegisteredClientsByIds(_) >> Collections.emptySet()
         redisStore.get(_ as String) >> [:]
         def suffix = UUID.randomUUID().toString()
-        starter = tier('Starter', 0, null)
+        starter = tier('Starter', 0, null, true)
         pro = tier('Pro', 1, 'price_pro_' + suffix)
         premium = tier('Premium', 2, 'price_premium_' + suffix)
         user = users.savePlatformUser(PlatformUser.from('subscriber-' + suffix + '@example.com')
@@ -152,7 +152,7 @@ class StripeSubscriptionServiceSpec extends TestSpec {
         tiers.findTierById(starter.id).price == starter.price
     }
 
-    def 'customer lookup loads only the billing user id and tier order in one SQL statement'() {
+    def 'customer lookup loads only the billing user id and tier id in one SQL statement'() {
         given:
         def client = clientRepository.saveAndFlush(RegisteredClientEntity.create(null, 'client_' + eventId,
                 LocalDateTime.now(), 'secret', LocalDateTime.now().plusDays(1), 'client', [:], TokenSettingsJson.builder().build()))
@@ -169,7 +169,7 @@ class StripeSubscriptionServiceSpec extends TestSpec {
 
         then:
         resolved.id() == user.id
-        resolved.tierOrder() == starter.tierOrder
+        resolved.tierId() == starter.id
         statistics.prepareStatementCount == 1
 
         cleanup:
@@ -547,9 +547,10 @@ class StripeSubscriptionServiceSpec extends TestSpec {
                                .payload(payload).receivedAt(receivedAt).build())
     }
 
-    private PlatformUserTier tier(String name, int order, String priceId) {
-        def saved = tierRepository.saveAndFlush(new PlatformUserTierEntity(null, priceId, name, order * 1000,
-                                                                           name, order, 100, 100, 100, 100, true, null))
+    private PlatformUserTier tier(String name, int price, String priceId, boolean baseTier = false) {
+        def existing = tierRepository.findByTierPrice(price * 1000).orElse(null)
+        def saved = tierRepository.saveAndFlush(new PlatformUserTierEntity(existing?.tierId, priceId, name, price * 1000,
+                                                                           name, 100, 100, 100, 100, true, null, baseTier))
         tiers.findTierById(saved.tierId)
     }
 

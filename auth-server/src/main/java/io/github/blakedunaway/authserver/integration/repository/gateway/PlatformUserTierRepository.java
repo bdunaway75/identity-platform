@@ -9,12 +9,19 @@ public interface PlatformUserTierRepository {
 
     List<PlatformUserTier> findAll();
 
+    List<PlatformUserTier> findAllForUpdate();
+
+    void clearBaseTier();
+
     PlatformUserTier findById(final UUID id);
 
     PlatformUserTier findByStripePriceId(final String stripePriceId);
 
+    PlatformUserTier findByPrice(int price);
+
     boolean updateStripeReferences(UUID tierId, String stripePriceId, String stripeProductId);
 
     PlatformUserTier save(PlatformUserTier tier);
+
 
 }

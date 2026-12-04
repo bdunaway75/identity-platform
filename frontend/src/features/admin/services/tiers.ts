@@ -39,9 +39,9 @@ async function saveTier(id: string | null, tier: PlatformUserTierDto): Promise<P
     const payload: PlatformUserTierDto = {
         name: tier.name.trim(),
         active: tier.active,
+        baseTier: tier.baseTier,
         price: tier.price,
         description: tier.description,
-        tierOrder: tier.tierOrder,
         allowedNumberOfRegisteredClients: tier.allowedNumberOfRegisteredClients,
         allowedNumberOfGlobalUsers: tier.allowedNumberOfGlobalUsers,
         allowedNumberOfGlobalScopes: tier.allowedNumberOfGlobalScopes,

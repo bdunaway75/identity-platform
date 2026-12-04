@@ -23,8 +23,8 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
     StripeEventClaimManager claims = Mock()
     StripeService stripe = Spy(new StripeService(Mock(StripeClient), customers, tiers, users, claims))
     def userId = UUID.randomUUID()
-    def starter = PlatformUserTier.builder().id(UUID.randomUUID()).tierOrder(0).build()
-    def pro = PlatformUserTier.builder().id(UUID.randomUUID()).tierOrder(1).build()
+    def starter = PlatformUserTier.builder().id(UUID.randomUUID()).price(0).baseTier(true).build()
+    def pro = PlatformUserTier.builder().id(UUID.randomUUID()).price(15).build()
     def customer = StripeCustomer.builder().platformUserId(userId).stripeCustomerId('cus_sync').build()
     def staleUser = PlatformUser.from(userId).email('subscriber@example.com').passwordHash('$argon2-test').tier(pro)
                                .subscriptionSyncedAt(Instant.now().minusSeconds(61)).build()
@@ -71,7 +71,7 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         then:
         0 * users.loadPlatformUserById(_)
         1 * stripe.findActiveSubscriptionsByCustomerId('cus_sync') >> []
-        1 * customers.findTierStateByStripeCustomerId('cus_sync') >> new PlatformUserTierState(userId, 1)
+        1 * customers.findTierStateByStripeCustomerId('cus_sync') >> new PlatformUserTierState(userId, pro.id)
         1 * tiers.resolveStarterTier() >> starter
         1 * users.updatePlatformUserTier(userId, starter.id)
         1 * users.markSubscriptionSynchronized(userId)
@@ -92,7 +92,7 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
 
         then:
         1 * stripe.findActiveSubscriptionsByCustomerId('cus_sync') >> []
-        1 * customers.findTierStateByStripeCustomerId('cus_sync') >> new PlatformUserTierState(userId, 0)
+        1 * customers.findTierStateByStripeCustomerId('cus_sync') >> new PlatformUserTierState(userId, starter.id)
         1 * tiers.resolveStarterTier() >> starter
         0 * users.updatePlatformUserTier(_, _)
         1 * users.markSubscriptionSynchronized(userId)

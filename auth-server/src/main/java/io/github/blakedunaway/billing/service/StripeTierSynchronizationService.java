@@ -55,7 +55,6 @@ public class StripeTierSynchronizationService {
                           tier.getName(), tier.getId(), failure);
             }
         }
-        int nextOrder = tiers.stream().mapToInt(PlatformUserTier::getTierOrder).max().orElse(-1) + 1;
         int imported = 0;
         try {
             //archived products must also be discovered.
@@ -70,8 +69,7 @@ public class StripeTierSynchronizationService {
                                                          .name(product.getName()).description(product.getDescription())
                                                          .price(Math.toIntExact(price.getUnitAmount() / 100))
                                                          .active(false)
-                                                         .tierOrder(nextOrder).build());
-                    nextOrder++;
+                                                         .build());
                     imported++;
                     knownProducts.add(product.getId());
                     log.info("Imported Stripe product {} as an inactive tier with zero usage limits.", product.getId());

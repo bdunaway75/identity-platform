@@ -16,13 +16,13 @@ public class PlatformUserTierResponse {
 
     private final boolean active;
 
+    private final boolean baseTier;
+
     private final String name;
 
     private final int price;
 
     private final String description;
-
-    private final int tierOrder;
 
     private final int allowedNumberOfRegisteredClients;
 
@@ -41,10 +41,10 @@ public class PlatformUserTierResponse {
                                        .id(model.getId())
                                        .stripePriceId(model.getStripePriceId())
                                        .active(model.isActive())
+                                       .baseTier(model.isBaseTier())
                                        .name(model.getName())
                                        .price(model.getPrice())
                                        .description(model.getDescription())
-                                       .tierOrder(model.getTierOrder())
                                        .allowedNumberOfRegisteredClients(model.getAllowedNumberOfRegisteredClients())
                                        .allowedNumberOfGlobalUsers(model.getAllowedNumberOfGlobalUsers())
                                        .allowedNumberOfGlobalScopes(model.getAllowedNumberOfGlobalScopes())

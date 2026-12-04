@@ -6,6 +6,8 @@ const SubscriptionContext = createContext(null);
 const DEFAULT_SUBSCRIPTION_SNAPSHOT = Object.freeze({
                                                         tier: DEFAULT_TIER,
                                                         tierName: DEFAULT_TIER,
+                                                        tierId: null,
+                                                        baseTier: true,
                                                         source: "unknown",
                                                         tiers: [],
                                                         isDemoUser: false,
@@ -22,9 +24,7 @@ const DEFAULT_SUBSCRIPTION_SNAPSHOT = Object.freeze({
                                                     });
 
 function hasPlatformAccess(subscriptionSnapshot) {
-    return Boolean(subscriptionSnapshot.isDemoUser) ||
-        subscriptionSnapshot.allowedNumberOfRegisteredClients > 0 ||
-        subscriptionSnapshot.allowedNumberOfGlobalUsers > 0;
+    return Boolean(subscriptionSnapshot.isDemoUser) || !subscriptionSnapshot.baseTier;
 }
 
 export function SubscriptionProvider({children}) {
@@ -135,6 +135,7 @@ export function SubscriptionProvider({children}) {
     const value = useMemo(() => ({
         tier: subscriptionSnapshot.tier,
         tierName: subscriptionSnapshot.tierName,
+        tierId: subscriptionSnapshot.tierId,
         tiers: subscriptionSnapshot.tiers,
         isDemoUser: subscriptionSnapshot.isDemoUser,
         isAdmin: subscriptionSnapshot.isAdmin,

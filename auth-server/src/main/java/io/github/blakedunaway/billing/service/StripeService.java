@@ -14,6 +14,7 @@ import com.stripe.model.billingportal.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.InvoicePaymentListParams;
+import com.stripe.param.PriceListParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.RefundListParams;
 import com.stripe.param.SubscriptionCreateParams;
@@ -169,6 +170,25 @@ public class StripeService {
 
     public List<Subscription> findActiveSubscriptionsByCustomerId(final String customerId) throws StripeException {
         return findSubscriptionsByCustomerId(customerId, SubscriptionListParams.Status.ACTIVE);
+    }
+
+    public boolean hasActiveSubscriptionsForTier(final PlatformUserTier tier) throws StripeException {
+        String productId = tier.getStripeProductId();
+        if (StringUtils.isBlank(productId)) {
+            if (StringUtils.isBlank(tier.getStripePriceId())) {
+                return false;
+            }
+            productId = stripeClient.v1().prices().retrieve(tier.getStripePriceId()).getProduct();
+        }
+        final PriceListParams prices = PriceListParams.builder().setProduct(productId).setLimit(100L).build();
+        for (final Price price : stripeClient.v1().prices().list(prices).autoPagingIterable()) {
+            final SubscriptionListParams subscriptions = SubscriptionListParams.builder().setPrice(price.getId())
+                    .setStatus(SubscriptionListParams.Status.ACTIVE).setLimit(1L).build();
+            if (!stripeClient.v1().subscriptions().list(subscriptions).getData().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<Subscription> findSubscriptionsByCustomerId(final String customerId,

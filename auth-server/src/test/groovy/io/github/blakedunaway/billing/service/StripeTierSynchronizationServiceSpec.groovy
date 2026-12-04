@@ -7,6 +7,9 @@ import com.stripe.model.Price
 import com.stripe.model.PriceCollection
 import com.stripe.model.Product
 import com.stripe.model.ProductCollection
+import com.stripe.model.Subscription
+import com.stripe.model.SubscriptionCollection
+import com.stripe.service.SubscriptionService
 import com.stripe.service.PriceService
 import com.stripe.service.ProductService
 import com.stripe.service.V1Services
@@ -257,16 +260,20 @@ class StripeTierSynchronizationServiceSpec extends Specification {
         1 * products.update('prod_existing', { it.active })
     }
 
-    def 'unknown active and archived products import as inactive zero-limit tiers after existing tiers'() {
+    def 'unknown active and archived products import as inactive zero-limit tiers'() {
         given:
-        def existing = tier('price_existing', 15).toBuilder().tierOrder(2).build()
+        def existing = tier('price_existing', 15)
         tiers.findAllTiers() >> [existing]
         prices.retrieve('price_existing') >> price('price_existing', existing)
         products.retrieve('prod_existing') >> product('prod_existing', 'price_existing', existing)
-        def activeProduct = new Product(id: 'prod_new', name: 'New', active: true, defaultPrice: 'price_new')
-        def archivedProduct = new Product(id: 'prod_archived', name: 'Archived', active: false, defaultPrice: 'price_archived')
-        prices.retrieve('price_new') >> price('price_new', existing)
-        prices.retrieve('price_archived') >> price('price_archived', existing)
+        def activeProduct = new Product(id: 'prod_new', name: 'New', active: true, defaultPrice: 'price_new', metadata: [:])
+        def archivedProduct = new Product(id: 'prod_archived', name: 'Archived', active: false, defaultPrice: 'price_archived', metadata: [:])
+        def newPrice = price('price_new', existing)
+        newPrice.unitAmount = 3000L
+        def archivedPrice = price('price_archived', existing)
+        archivedPrice.unitAmount = 4000L
+        prices.retrieve('price_new') >> newPrice
+        prices.retrieve('price_archived') >> archivedPrice
 
         when:
         service.synchronize()
@@ -276,9 +283,9 @@ class StripeTierSynchronizationServiceSpec extends Specification {
             autoPagingIterable() >> [product('prod_existing', 'price_existing', existing), activeProduct, archivedProduct]
         }
         1 * tiers.saveTier({ it.stripeProductId == 'prod_new' && it.stripePriceId == 'price_new' && !it.active &&
-            it.tierOrder == 3 && it.price == 15 && it.allowedNumberOfRegisteredClients == 0 &&
+            it.price == 30 && it.allowedNumberOfRegisteredClients == 0 &&
             it.allowedNumberOfGlobalUsers == 0 && it.allowedNumberOfGlobalScopes == 0 && it.allowedNumberOfGlobalAuthorities == 0 })
-        1 * tiers.saveTier({ it.stripeProductId == 'prod_archived' && !it.active && it.tierOrder == 4 })
+        1 * tiers.saveTier({ it.stripeProductId == 'prod_archived' && !it.active })
         0 * products.update('prod_new', _)
         0 * products.update('prod_archived', _)
     }
@@ -287,7 +294,7 @@ class StripeTierSynchronizationServiceSpec extends Specification {
         given:
         List<PlatformUserTier> catalog = []
         tiers.findAllTiers() >> { catalog.toList() }
-        def importedProduct = new Product(id: 'prod_new', name: 'New', active: true, defaultPrice: 'price_new')
+        def importedProduct = new Product(id: 'prod_new', name: 'New', active: true, defaultPrice: 'price_new', metadata: [:])
         def importedPrice = price('price_new', tier('price_new', 15))
         importedPrice.product = 'prod_new'
         importedPrice.metadata = [:]
@@ -309,6 +316,68 @@ class StripeTierSynchronizationServiceSpec extends Specification {
         1 * products.update('prod_new', { !it.active })
     }
 
+
+    def 'an imported product with an occupied price is reported without creating another tier'() {
+        given:
+        tiers.findAllTiers() >> []
+        def product = new Product(id: 'prod_duplicate', name: 'Duplicate', active: true, defaultPrice: 'price_duplicate')
+        prices.retrieve('price_duplicate') >> price('price_duplicate', tier('price_duplicate', 15))
+
+        when:
+        service.synchronize()
+
+        then:
+        1 * products.list(_) >> Stub(ProductCollection) { autoPagingIterable() >> [product] }
+        1 * tiers.saveTier(_) >> { throw new IllegalArgumentException('A tier with this price already exists.') }
+        thrown(IllegalStateException)
+    }
+
+    def 'base eligibility checks active subscriptions on current and archived prices'() {
+        given:
+        def remoteSubscriptions = Mock(SubscriptionService)
+        v1.subscriptions() >> remoteSubscriptions
+        def billing = new StripeService(stripe, Mock(StripeCustomerService), tiers, Mock(UserService), Mock(StripeEventClaimManager))
+        def tier = tier('price_current', 15)
+        def archived = price('price_old', tier)
+        archived.active = false
+
+        when:
+        def occupied = billing.hasActiveSubscriptionsForTier(tier)
+
+        then:
+        1 * prices.list({ it.product == 'prod_existing' && it.active == null }) >> Stub(PriceCollection) {
+            autoPagingIterable() >> [price('price_current', tier), archived]
+        }
+        1 * remoteSubscriptions.list({ it.price == 'price_current' && it.status.value == 'active' && it.limit == 1L }) >>
+                new SubscriptionCollection(data: [])
+        1 * remoteSubscriptions.list({ it.price == 'price_old' && it.status.value == 'active' }) >>
+                new SubscriptionCollection(data: [new Subscription(id: 'sub_old_price')])
+        occupied
+    }
+
+    def 'tiers without subscriptions are eligible to become the base'() {
+        given:
+        def remoteSubscriptions = Mock(SubscriptionService)
+        v1.subscriptions() >> remoteSubscriptions
+        def billing = new StripeService(stripe, Mock(StripeCustomerService), tiers, Mock(UserService), Mock(StripeEventClaimManager))
+        def tier = tier('price_current', 15)
+
+        when:
+        def occupied = billing.hasActiveSubscriptionsForTier(tier)
+
+        then:
+        1 * prices.list(_) >> Stub(PriceCollection) { autoPagingIterable() >> [price('price_current', tier)] }
+        1 * remoteSubscriptions.list(_) >> new SubscriptionCollection(data: [])
+        !occupied
+    }
+
+    def 'unsynchronized new tiers do not need a Stripe subscription lookup'() {
+        given:
+        def billing = new StripeService(stripe, Mock(StripeCustomerService), tiers, Mock(UserService), Mock(StripeEventClaimManager))
+
+        expect:
+        !billing.hasActiveSubscriptionsForTier(tier(null, 15))
+    }
 
     private PlatformUserTier tier(String priceId, int dollars) {
         PlatformUserTier.builder().id(UUID.randomUUID()).name('Example').description('Database description')

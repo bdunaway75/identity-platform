@@ -56,26 +56,26 @@ WHERE client.client_id = 'identity-platform'
 
 -- Example development limits and prices.
 INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
+    (tier_id, tier_name, tier_price, tier_description, is_active, is_base,
      allowed_number_of_registered_clients, allowed_number_of_global_user,
      allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'FREE', 0, 0, 'Free local development tier', 1, 100, 20, 20
+SELECT UUID(), 'FREE', 0, 'Free local development tier', TRUE, TRUE, 1, 100, 20, 20
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'FREE');
 
 INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
+    (tier_id, tier_name, tier_price, tier_description, is_active, is_base,
      allowed_number_of_registered_clients, allowed_number_of_global_user,
      allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'BASIC', 1, 1000, 'Basic local development tier', 5, 500, 500, 500
+SELECT UUID(), 'BASIC', 1000, 'Basic local development tier', TRUE, FALSE, 5, 500, 500, 500
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'BASIC');
 
 INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
+    (tier_id, tier_name, tier_price, tier_description, is_active, is_base,
      allowed_number_of_registered_clients, allowed_number_of_global_user,
      allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'PRO', 2, 2500, 'Pro local development tier', 20, 5000, 1000, 1000
+SELECT UUID(), 'PRO', 2500, 'Pro local development tier', TRUE, FALSE, 20, 5000, 1000, 1000
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'PRO');
 
