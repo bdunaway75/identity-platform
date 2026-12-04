@@ -1,5 +1,5 @@
 .admin-page .admin-demo-layout {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
 }
 
@@ -22,4 +22,126 @@
   .admin-page .admin-demo-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.admin-tiers {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-tier-actions {
+  margin-block: 1rem;
+}
+
+.admin-page .admin-tier-card {
+  min-height: 0;
+  grid-template-rows: auto 1fr auto auto;
+  padding-bottom: 2rem;
+}
+
+.admin-tier-stripe-status {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8rem;
+}
+
+.admin-tier-message {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid;
+  border-radius: 14px;
+  font-size: 0.74rem;
+}
+
+.admin-tier-message[data-tone="success"] {
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(16, 65, 42, 0.35);
+  color: #bbf7d0;
+}
+
+.admin-tier-message[data-tone="error"] {
+  border-color: rgba(248, 113, 113, 0.2);
+  background: rgba(127, 29, 29, 0.18);
+  color: rgba(254, 202, 202, 0.94);
+}
+
+.modal-content.admin-tier-editor {
+  --bs-modal-bg: #111622;
+  --bs-modal-color: #f4f7ff;
+  --bs-modal-border-color: rgba(255, 255, 255, 0.15);
+  background: linear-gradient(165deg, #161b28, #0a0c15);
+  border-radius: 18px;
+  color: #f4f7ff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.admin-tier-editor .btn-close {
+  filter: invert(1);
+}
+
+.admin-tier-editor .modal-header,
+.admin-tier-editor .modal-footer {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.admin-tier-fields {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.admin-tier-editor .admin-tier-message {
+  margin-bottom: 1rem;
+}
+.admin-page .admin-tier-card > .btn {
+  border: 0;
+  justify-self: center;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.admin-page .admin-tier-card > .btn:hover {
+  color: var(--accent-alt);
+}
+.admin-tier-actions .btn {
+  text-transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-tier-modal-actions .btn {
+  text-transform: none;
+}
+.admin-tier-editor .modal-footer {
+  justify-content: center;
+}
+
+.admin-tier-editor .modal-footer > .client-actions {
+  margin: 0;
+}
+.admin-tier-editor .modal-title.client-card-kicker {
+  color: rgba(34, 211, 238, 0.72);
+  margin: 0;
+  font-size: 0.66rem;
+}
+.admin-tier-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-tier-status {
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.7rem;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.admin-tier-status[data-active="true"] {
+  color: #bbf7d0;
+  background: rgba(74, 222, 128, 0.12);
 }

@@ -11,12 +11,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/platform/api/admin/tiers")
@@ -26,6 +28,11 @@ public class PlatformTierAdminController {
     private final PlatformUserTierService tierService;
 
     private final StripeTierSynchronizationService synchronizationService;
+
+    @GetMapping
+    public ResponseEntity<List<PlatformUserTierResponse>> list() {
+        return ResponseEntity.ok(tierService.findAllTiers().stream().map(PlatformUserTierResponse::fromModel).toList());
+    }
 
     @PostMapping
     public ResponseEntity<PlatformUserTierResponse> create(@Valid @RequestBody final PlatformUserTierRequest request) {
@@ -40,7 +47,7 @@ public class PlatformTierAdminController {
         if (current == null) {
             return ResponseEntity.notFound().build();
         }
-        final PlatformUserTier saved = tierService.saveTier(request.toModel(id, current.getStripePriceId()));
+        final PlatformUserTier saved = tierService.saveTier(request.toModel(id, current.getStripePriceId(), current.getStripeProductId()));
         return ResponseEntity.ok(PlatformUserTierResponse.fromModel(saved));
     }
 

@@ -52,4 +52,10 @@ public class PlatformUserTierEntity {
 
     @Column(name = "allowed_number_of_global_authorities")
     private int allowedNumberOfGlobalAuthorities;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "stripe_product_id", unique = true)
+    private String stripeProductId;
 }

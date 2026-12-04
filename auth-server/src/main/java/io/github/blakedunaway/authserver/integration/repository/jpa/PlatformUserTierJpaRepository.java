@@ -18,7 +18,7 @@ public interface PlatformUserTierJpaRepository extends JpaRepository<PlatformUse
     Optional<PlatformUserTierEntity> findByStripPriceId(final String stripPriceId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update PlatformUserTierEntity tier set tier.stripPriceId = :priceId where tier.tierId = :tierId")
-    int updateStripePriceId(@Param("tierId") UUID tierId, @Param("priceId") String priceId);
+    @Query("update PlatformUserTierEntity tier set tier.stripPriceId = :priceId, tier.stripeProductId = :productId where tier.tierId = :tierId")
+    int updateStripeReferences(@Param("tierId") UUID tierId, @Param("priceId") String priceId, @Param("productId") String productId);
 
 }

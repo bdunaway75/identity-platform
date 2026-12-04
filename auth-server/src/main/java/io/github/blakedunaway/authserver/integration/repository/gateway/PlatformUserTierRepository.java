@@ -13,7 +13,7 @@ public interface PlatformUserTierRepository {
 
     PlatformUserTier findByStripePriceId(final String stripePriceId);
 
-    boolean updateStripePriceId(UUID tierId, String stripePriceId);
+    boolean updateStripeReferences(UUID tierId, String stripePriceId, String stripeProductId);
 
     PlatformUserTier save(PlatformUserTier tier);
 

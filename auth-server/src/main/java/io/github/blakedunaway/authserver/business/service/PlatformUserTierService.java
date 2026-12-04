@@ -34,10 +34,11 @@ public class PlatformUserTierService {
         return StringUtils.isBlank(stripePriceId) ? null : platformUserTierRepository.findByStripePriceId(stripePriceId);
     }
 
-    public void updateStripePriceId(final UUID tierId, final String stripePriceId) {
+    public void updateStripeReferences(final UUID tierId, final String stripePriceId, final String stripeProductId) {
         Assert.notNull(tierId, "Tier ID is required");
         Assert.hasText(stripePriceId, "Stripe price ID is required");
-        if (!platformUserTierRepository.updateStripePriceId(tierId, stripePriceId)) {
+        Assert.hasText(stripeProductId, "Stripe product ID is required");
+        if (!platformUserTierRepository.updateStripeReferences(tierId, stripePriceId, stripeProductId)) {
             throw new IllegalStateException("Platform user tier not found: " + tierId);
         }
     }

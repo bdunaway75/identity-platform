@@ -5,6 +5,7 @@ import { Navigate } from "react-router-dom";
 import { fetchAdminDashboard } from "../../clients/services/platform";
 import "../../clients/styles/Clients.css";
 import "../../home/styles/Home.css";
+import AdminTiers from "../components/AdminTiers";
 import "../styles/Admin.css";
 
 export default function Admin() {
@@ -146,6 +147,7 @@ export default function Admin() {
             </div>
           </section>
         </div>
+        <AdminTiers />
       </div>
     </div>
   );

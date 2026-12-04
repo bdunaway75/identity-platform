@@ -142,10 +142,11 @@ class StripeSubscriptionServiceSpec extends TestSpec {
         def priceId = 'price_synced_' + UUID.randomUUID()
 
         when:
-        tiers.updateStripePriceId(starter.id, priceId)
+        tiers.updateStripeReferences(starter.id, priceId, 'prod_synced')
 
         then:
         tierRepository.findById(starter.id).orElseThrow().stripPriceId == priceId
+        tierRepository.findById(starter.id).orElseThrow().stripeProductId == 'prod_synced'
         tiers.resolvePlatformUserTier(priceId).id == starter.id
         tiers.findTierById(starter.id).name == starter.name
         tiers.findTierById(starter.id).price == starter.price
@@ -548,7 +549,7 @@ class StripeSubscriptionServiceSpec extends TestSpec {
 
     private PlatformUserTier tier(String name, int order, String priceId) {
         def saved = tierRepository.saveAndFlush(new PlatformUserTierEntity(null, priceId, name, order * 1000,
-                                                                           name, order, 100, 100, 100, 100))
+                                                                           name, order, 100, 100, 100, 100, true, null))
         tiers.findTierById(saved.tierId)
     }
 

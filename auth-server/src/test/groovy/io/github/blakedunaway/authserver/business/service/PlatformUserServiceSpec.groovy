@@ -189,7 +189,7 @@ class PlatformUserServiceSpec extends TestSpec {
         given:
         def firstClient = saveClient("limited-client-one")
         def secondClient = saveClient("limited-client-two")
-        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "LIMITED", 0, "limited tier", 1, 1, 500, 500, 500))
+        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "LIMITED", 0, "limited tier", 1, 1, 500, 500, 500, true, null))
 
         def platformUser = PlatformUser.from("limited@example.com")
                                        .passwordHash(HASH)
@@ -240,7 +240,7 @@ class PlatformUserServiceSpec extends TestSpec {
                                      .roles(Set.of())
                                      .build()
         )
-        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "TIGHT", 0, "tight tier", 1, 5, 500, 1, 0))
+        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "TIGHT", 0, "tight tier", 1, 5, 500, 1, 0, true, null))
 
         def platformUser = PlatformUser.from("tight@example.com")
                                        .passwordHash(HASH)
@@ -383,7 +383,7 @@ class PlatformUserServiceSpec extends TestSpec {
             return
         }
 
-        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "FREE", 0, "free tier", 1, 5, 500, 500, 500))
+        platformUserTierJpaRepository.save(new PlatformUserTierEntity(null, null, "FREE", 0, "free tier", 1, 5, 500, 500, 500, true, null))
     }
 
     private RegisteredClientModel saveClient(final String clientName) {

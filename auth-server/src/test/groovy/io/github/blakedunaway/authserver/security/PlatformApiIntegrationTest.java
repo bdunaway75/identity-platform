@@ -791,6 +791,7 @@ public class PlatformApiIntegrationTest {
         for (final List<String> claims : List.of(List.of("ROLE_PLATFORM_USER"),
                 List.of("ROLE_PLATFORM_ADMIN"), List.of("PLATFORM_ADMIN_ACCESS"))) {
             final String token = bearerToken(email, PLATFORM_CLIENT_ID, claims);
+            mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token)).andExpect(status().isForbidden());
             mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
                     .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
             mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).header("Authorization", token)
@@ -816,7 +817,7 @@ public class PlatformApiIntegrationTest {
         assertThat(saved.getStripPriceId()).isNull();
         platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(id, "price_preserved", saved.getTierName(),
                 saved.getTierPrice(), saved.getTierDescription(), saved.getTierOrder(), saved.getAllowedNumberOfRegisteredClients(),
-                saved.getAllowedNumberOfGlobalUsers(), saved.getAllowedNumberOfGlobalScopes(), saved.getAllowedNumberOfGlobalAuthorities()));
+                saved.getAllowedNumberOfGlobalUsers(), saved.getAllowedNumberOfGlobalScopes(), saved.getAllowedNumberOfGlobalAuthorities(), true, "prod_preserved"));
 
         mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Updated", 30)))
@@ -856,10 +857,34 @@ public class PlatformApiIntegrationTest {
                 .andExpect(status().isBadGateway());
     }
 
+    @Test
+    void inactiveTiersRemainVisibleToAdminsButAreNotOfferedToSubscribers() throws Exception {
+        final String email = uniqueEmail("tier-active");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID,
+                List.of("ROLE_PLATFORM_USER", "ROLE_PLATFORM_ADMIN", "PLATFORM_ADMIN_ACCESS"));
+        final String body = tierRequestJson("Inactive tier", 25).replace("\"active\":true", "\"active\":false");
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.active").value(false))
+                .andReturn().getResponse().getContentAsString();
+        final String id = objectMapper.readTree(response).get("id").asText();
+        assertThat(platformUserTierJpaRepository.findById(UUID.fromString(id)).orElseThrow().isActive()).isFalse();
+        mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(false)));
+        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty());
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Activated tier", 25)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(true)));
+    }
+
     private String tierRequestJson(final String name, final int price) throws Exception {
         return new ObjectMapper().writeValueAsString(Map.of("name", name, "price", price,
                 "description", "Tier description", "tierOrder", 2, "allowedNumberOfRegisteredClients", 5,
-                "allowedNumberOfGlobalUsers", 500, "allowedNumberOfGlobalScopes", 50, "allowedNumberOfGlobalAuthorities", 50));
+                "allowedNumberOfGlobalUsers", 500, "allowedNumberOfGlobalScopes", 50, "allowedNumberOfGlobalAuthorities", 50, "active", true));
     }
 
     private CreatedPlatformClient createRegisteredClientViaPlatformApi(final String bearerToken,
@@ -1137,7 +1162,7 @@ public class PlatformApiIntegrationTest {
                 5,
                 500,
                 500,
-                500
+                500, true, null
         ));
     }
 

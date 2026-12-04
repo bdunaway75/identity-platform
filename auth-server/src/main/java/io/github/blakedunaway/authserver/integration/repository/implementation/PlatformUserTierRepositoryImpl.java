@@ -46,8 +46,8 @@ public class PlatformUserTierRepositoryImpl implements PlatformUserTierRepositor
 
     @Override
     @Transactional
-    public boolean updateStripePriceId(final UUID tierId, final String stripePriceId) {
-        return platformUserTierJpaRepository.updateStripePriceId(tierId, stripePriceId) == 1;
+    public boolean updateStripeReferences(final UUID tierId, final String stripePriceId, final String stripeProductId) {
+        return platformUserTierJpaRepository.updateStripeReferences(tierId, stripePriceId, stripeProductId) == 1;
     }
 
     @Override

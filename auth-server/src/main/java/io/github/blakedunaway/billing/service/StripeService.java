@@ -233,6 +233,9 @@ public class StripeService {
         if (claimManager.lockCustomer(customer.getStripeCustomerId())) {
             try {
                 final PlatformUserTier targetTier = platformUserTierService.resolvePlatformUserTier(stripePriceId);
+                if (targetTier != null && !targetTier.isActive()) {
+                    throw new UnsupportedOperationException("This subscription tier is inactive.");
+                }
                 if (targetTier == null || targetTier.isSameTier(platformUser.getTier())) {
                     String message = null;
                     if (targetTier == null) {

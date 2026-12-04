@@ -14,6 +14,8 @@ public class PlatformUserTierResponse {
 
     private final String stripePriceId;
 
+    private final boolean active;
+
     private final String name;
 
     private final int price;
@@ -38,6 +40,7 @@ public class PlatformUserTierResponse {
         return PlatformUserTierResponse.builder()
                                        .id(model.getId())
                                        .stripePriceId(model.getStripePriceId())
+                                       .active(model.isActive())
                                        .name(model.getName())
                                        .price(model.getPrice())
                                        .description(model.getDescription())

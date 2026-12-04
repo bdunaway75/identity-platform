@@ -141,6 +141,8 @@ public class UserMapper {
 
         return PlatformUserTier.builder()
                                .stripePriceId(platformUserTierEntity.getStripPriceId())
+                               .stripeProductId(platformUserTierEntity.getStripeProductId())
+                               .active(platformUserTierEntity.isActive())
                                .id(platformUserTierEntity.getTierId())
                                .name(platformUserTierEntity.getTierName())
                                .price(platformUserTierEntity.getTierPrice())
@@ -167,7 +169,9 @@ public class UserMapper {
                                           platformUserTier.getAllowedNumberOfRegisteredClients(),
                                           platformUserTier.getAllowedNumberOfGlobalUsers(),
                                           platformUserTier.getAllowedNumberOfGlobalScopes(),
-                                          platformUserTier.getAllowedNumberOfGlobalAuthorities());
+                                          platformUserTier.getAllowedNumberOfGlobalAuthorities(),
+                                          platformUserTier.isActive(),
+                                          platformUserTier.getStripeProductId());
     }
 
     RegisteredClientEntity registeredClientIdToRegisteredClientEntity(final UUID registeredClientId) {

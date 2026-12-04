@@ -8,13 +8,18 @@ import lombok.Getter;
 import java.util.UUID;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PlatformUserTier {
 
     private final UUID id;
 
     private final String stripePriceId;
+
+    private final String stripeProductId;
+
+    @Builder.Default
+    private final boolean active = true;
 
     private final String name;
 
