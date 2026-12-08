@@ -13,9 +13,7 @@ import org.springframework.security.oauth2.server.authorization.jackson2.OAuth2A
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.cors.CorsConfiguration;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Configuration
 @EnableWebSecurity
@@ -46,13 +44,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    CorsConfiguration platformCorsConfiguration(@Value("${auth-server.platform.allowed-origins}") final String allowedOriginsProperty) {
+    CorsConfiguration platformCorsConfiguration(@Value("${auth-server.frontend.origin}") final String frontendOrigin) {
         final CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        config.setAllowedOrigins(Arrays.stream(allowedOriginsProperty.split(","))
-                                       .map(String::trim)
-                                       .filter(origin -> !origin.isEmpty())
-                                       .collect(Collectors.toList()));
+        config.setAllowedOrigins(List.of(frontendOrigin));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         return config;
