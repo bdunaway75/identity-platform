@@ -279,7 +279,6 @@
 }
 
 .client-info-tooltip {
-    position: relative;
     max-width: 21rem;
     padding: 0.86rem 0.96rem;
     border-radius: 18px;
