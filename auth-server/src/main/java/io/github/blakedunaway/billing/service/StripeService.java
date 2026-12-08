@@ -5,6 +5,7 @@ import com.stripe.StripeClient;
 import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
+import com.stripe.model.Price;
 import com.stripe.model.InvoicePayment;
 import com.stripe.model.Refund;
 import com.stripe.model.Subscription;
@@ -13,6 +14,7 @@ import com.stripe.model.billingportal.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.InvoicePaymentListParams;
+import com.stripe.param.PriceListParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.RefundListParams;
 import com.stripe.param.SubscriptionCreateParams;
@@ -31,6 +33,7 @@ import io.github.blakedunaway.billing.model.StripeCustomer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.ListUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +46,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -101,7 +105,7 @@ public class StripeService {
         final PlatformUserTierState user = stripeCustomerService.findTierStateByStripeCustomerId(customerId);
         final PlatformUserTier targetTier = subscriptions.isEmpty()
                                             ? platformUserTierService.resolveStarterTier()
-                                            : platformUserTierService.resolvePlatformUserTier(getPriceIdFromSubscription(subscriptions.getFirst()));
+                                            : resolvePlatformUserTier(getPriceIdFromSubscription(subscriptions.getFirst()));
         Assert.notNull(user, "Stripe customer has no platform user");
         Assert.notNull(targetTier, "Stripe subscription has no matching tier");
         if (subscriptions.size() > 1) {
@@ -113,6 +117,16 @@ public class StripeService {
         }
         userService.markSubscriptionSynchronized(user.id());
         return targetTier;
+    }
+
+    public PlatformUserTier resolvePlatformUserTier(final String priceId) throws StripeException {
+        final PlatformUserTier tier = platformUserTierService.resolvePlatformUserTier(priceId);
+        if (tier != null || StringUtils.isBlank(priceId)) {
+            return tier;
+        }
+        final Price price = stripeClient.v1().prices().retrieve(priceId);
+        final String tierId = price.getMetadata().get("platformUserTierId");
+        return tierId == null ? null : platformUserTierService.findTierById(UUID.fromString(tierId));
     }
 
     public PlatformUser synchronizeSubscriptionIfStale(final PlatformUser user) {
@@ -156,6 +170,25 @@ public class StripeService {
 
     public List<Subscription> findActiveSubscriptionsByCustomerId(final String customerId) throws StripeException {
         return findSubscriptionsByCustomerId(customerId, SubscriptionListParams.Status.ACTIVE);
+    }
+
+    public boolean hasActiveSubscriptionsForTier(final PlatformUserTier tier) throws StripeException {
+        String productId = tier.getStripeProductId();
+        if (StringUtils.isBlank(productId)) {
+            if (StringUtils.isBlank(tier.getStripePriceId())) {
+                return false;
+            }
+            productId = stripeClient.v1().prices().retrieve(tier.getStripePriceId()).getProduct();
+        }
+        final PriceListParams prices = PriceListParams.builder().setProduct(productId).setLimit(100L).build();
+        for (final Price price : stripeClient.v1().prices().list(prices).autoPagingIterable()) {
+            final SubscriptionListParams subscriptions = SubscriptionListParams.builder().setPrice(price.getId())
+                    .setStatus(SubscriptionListParams.Status.ACTIVE).setLimit(1L).build();
+            if (!stripeClient.v1().subscriptions().list(subscriptions).getData().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<Subscription> findSubscriptionsByCustomerId(final String customerId,
@@ -220,6 +253,9 @@ public class StripeService {
         if (claimManager.lockCustomer(customer.getStripeCustomerId())) {
             try {
                 final PlatformUserTier targetTier = platformUserTierService.resolvePlatformUserTier(stripePriceId);
+                if (targetTier != null && !targetTier.isActive()) {
+                    throw new UnsupportedOperationException("This subscription tier is inactive.");
+                }
                 if (targetTier == null || targetTier.isSameTier(platformUser.getTier())) {
                     String message = null;
                     if (targetTier == null) {

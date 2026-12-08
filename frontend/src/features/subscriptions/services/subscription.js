@@ -53,6 +53,8 @@ function normalizeTierKey(value) {
 function buildSubscriptionSnapshot({
   tierKey,
   tierName,
+  tierId,
+  baseTier,
   source,
   tiers,
   isDemoUser,
@@ -70,6 +72,8 @@ function buildSubscriptionSnapshot({
   return {
     tier: tierKey,
     tierName: tierName,
+    tierId,
+    baseTier,
     source,
     tiers: Array.isArray(tiers) ? tiers : [],
     isDemoUser: Boolean(isDemoUser),
@@ -91,7 +95,7 @@ function buildSubscriptionFromDashboardAndTiers(dashboardPayload, tiersPayload) 
   const tierKey = normalizeTierKey(dashboardTier?.name || DEFAULT_TIER);
   const tiers = Array.isArray(tiersPayload) ? tiersPayload : [];
   const fallbackLimits = getTierLimitsByKey(tierKey);
-  const matchingTier = tiers.find((tier) => normalizeTierKey(tier?.name) === tierKey);
+  const matchingTier = tiers.find((tier) => tier.id === dashboardTier?.id);
   const currentTier = matchingTier ?? dashboardTier ?? null;
   const snapshotTiers = currentTier && !matchingTier
     ? [currentTier, ...tiers]
@@ -100,6 +104,8 @@ function buildSubscriptionFromDashboardAndTiers(dashboardPayload, tiersPayload) 
   return buildSubscriptionSnapshot({
     tierKey,
     tierName: currentTier?.name ?? tierKey,
+    tierId: currentTier?.id ?? null,
+    baseTier: currentTier?.baseTier ?? true,
     source: matchingTier ? "tiers" : "dashboard",
     tiers: snapshotTiers,
     isDemoUser: Boolean(dashboardPayload?.isDemoUser),

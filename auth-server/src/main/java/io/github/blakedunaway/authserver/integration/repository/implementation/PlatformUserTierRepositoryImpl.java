@@ -33,6 +33,18 @@ public class PlatformUserTierRepositoryImpl implements PlatformUserTierRepositor
     }
 
     @Override
+    @Transactional
+    public List<PlatformUserTier> findAllForUpdate() {
+        return platformUserTierJpaRepository.findAllForUpdate().stream().map(userMapper::platformUserTierEntityToPlatformUserTier).toList();
+    }
+
+    @Override
+    @Transactional
+    public void clearBaseTier() {
+        platformUserTierJpaRepository.clearBaseTier();
+    }
+
+    @Override
     public PlatformUserTier findById(final UUID id) {
         return platformUserTierJpaRepository.findById(id).map(userMapper::platformUserTierEntityToPlatformUserTier).orElse(null);
     }
@@ -42,6 +54,23 @@ public class PlatformUserTierRepositoryImpl implements PlatformUserTierRepositor
         return platformUserTierJpaRepository.findByStripPriceId(stripePriceId)
                                             .map(userMapper::platformUserTierEntityToPlatformUserTier)
                                             .orElse(null);
+    }
+
+    @Override
+    public PlatformUserTier findByPrice(final int price) {
+        return platformUserTierJpaRepository.findByTierPrice(price).map(userMapper::platformUserTierEntityToPlatformUserTier).orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateStripeReferences(final UUID tierId, final String stripePriceId, final String stripeProductId) {
+        return platformUserTierJpaRepository.updateStripeReferences(tierId, stripePriceId, stripeProductId) == 1;
+    }
+
+    @Override
+    @Transactional
+    public PlatformUserTier save(final PlatformUserTier tier) {
+        return userMapper.platformUserTierEntityToPlatformUserTier(platformUserTierJpaRepository.saveAndFlush(userMapper.platformUserTierToPlatformUserTierEntity(tier)));
     }
 
 }

@@ -32,14 +32,11 @@ public class PlatformUserTierEntity {
     @Column(name = "tier_name")
     private String tierName;
 
-    @Column(name = "tier_price")
+    @Column(name = "tier_price", nullable = false, unique = true)
     private int tierPrice;
 
     @Column(name = "tier_description")
     private String tierDescription;
-
-    @Column(name = "tier_order")
-    private int tierOrder;
 
     @Column(name = "allowed_number_of_registered_clients")
     private int allowedNumberOfRegisteredClients;
@@ -52,4 +49,13 @@ public class PlatformUserTierEntity {
 
     @Column(name = "allowed_number_of_global_authorities")
     private int allowedNumberOfGlobalAuthorities;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "stripe_product_id", unique = true)
+    private String stripeProductId;
+
+    @Column(name = "is_base", nullable = false)
+    private boolean baseTier;
 }

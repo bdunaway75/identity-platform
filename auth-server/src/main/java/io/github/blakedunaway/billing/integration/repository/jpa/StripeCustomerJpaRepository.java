@@ -12,7 +12,7 @@ import java.util.UUID;
 public interface StripeCustomerJpaRepository extends JpaRepository<StripeCustomerEntity, UUID> {
 
     @Query("""
-            select platformUser.userId, tier.tierOrder
+            select platformUser.userId, tier.tierId
             from PlatformUserEntity platformUser
             join StripeCustomerEntity customer on customer.platformUserId = platformUser.userId
             left join platformUser.tier tier

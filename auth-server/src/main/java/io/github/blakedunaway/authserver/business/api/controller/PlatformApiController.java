@@ -14,6 +14,7 @@ import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
+import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.AuthTokenService;
 import io.github.blakedunaway.authserver.business.service.DemoAccessCodeService;
 import io.github.blakedunaway.authserver.business.service.PlatformUserTierService;
@@ -118,6 +119,7 @@ public class PlatformApiController {
     public ResponseEntity<List<PlatformUserTierResponse>> getPlatformUserTiers() {
         return ResponseEntity.ok(platformUserTierService.findAllTiers()
                                                         .stream()
+                                                        .filter(PlatformUserTier::isActive)
                                                         .map(PlatformUserTierResponse::fromModel)
                                                         .toList());
     }
@@ -276,7 +278,7 @@ public class PlatformApiController {
     }
 
     @PostMapping("/admin/dashboard")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN') and hasAuthority('PLATFORM_ADMIN_ACCESS')")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public ResponseEntity<AdminDashboardResponse> getAdminDashboard(@AuthenticationPrincipal final PlatformUser platformUser) {
         final List<DemoAccessCodeDetailsResponse> responses = demoAccessCodeService.findAll()
                                                                                    .stream()

@@ -2,6 +2,7 @@ package io.github.blakedunaway.authserver.security;
 
 import com.stripe.StripeClient;
 import io.github.blakedunaway.billing.service.StripeService;
+import io.github.blakedunaway.billing.service.StripeTierSynchronizationService;
 import io.github.blakedunaway.authserver.util.RedisUtility;
 import io.github.blakedunaway.authserver.business.model.user.PendingTwoFactorSignUp;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,6 +23,7 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.EmailService;
 import io.github.blakedunaway.authserver.business.service.RegisteredClientService;
 import io.github.blakedunaway.authserver.business.service.UserService;
+import io.github.blakedunaway.authserver.business.service.PlatformUserTierService;
 import io.github.blakedunaway.config.Application;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
@@ -86,6 +88,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -105,6 +108,9 @@ public class PlatformApiIntegrationTest {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private PlatformUserTierService tierService;
 
     @Autowired
     private RegisteredClientService registeredClientService;
@@ -150,6 +156,9 @@ public class PlatformApiIntegrationTest {
 
     @MockitoBean
     private StripeService stripeService;
+
+    @MockitoBean
+    private StripeTierSynchronizationService tierSynchronizationService;
 
     @MockitoBean
     private EmailService emailService;
@@ -756,7 +765,7 @@ public class PlatformApiIntegrationTest {
     }
 
     @Test
-    void adminDashboardRequiresAdminRoleAndAuthority() throws Exception {
+    void adminDashboardRequiresAdminRole() throws Exception {
         final String platformEmail = uniqueEmail("platform-admin-dashboard");
         savePlatformUser(platformEmail, "Password123!");
 
@@ -772,10 +781,200 @@ public class PlatformApiIntegrationTest {
                                 .header("Authorization", bearerToken(
                                         platformEmail,
                                         PLATFORM_CLIENT_ID,
-                                        List.of("ROLE_PLATFORM_ADMIN", "PLATFORM_ADMIN_ACCESS")
+                                        List.of("ROLE_PLATFORM_ADMIN")
                                 )))
                .andExpect(status().isOk())
                .andExpect(jsonPath("$.demoCodes").isArray());
+    }
+
+    @Test
+    void tierAdministrationRequiresAdminRole() throws Exception {
+        final String email = uniqueEmail("tier-admin-security");
+        savePlatformUser(email, "Password123!");
+        final String body = tierRequestJson("Example", 25);
+        for (final List<String> claims : List.of(List.of("ROLE_PLATFORM_USER"), List.of("PLATFORM_TIER_PAID"))) {
+            final String token = bearerToken(email, PLATFORM_CLIENT_ID, claims);
+            mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+            mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).header("Authorization", token)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+                    .andExpect(status().isForbidden());
+        }
+        org.mockito.Mockito.verifyNoInteractions(tierSynchronizationService);
+    }
+
+    @Test
+    void adminCanCreateAndUpdateTierWithoutChangingItsStripePriceId() throws Exception {
+        final String email = uniqueEmail("tier-admin-create");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", 25)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("Example"))
+                .andReturn().getResponse().getContentAsString();
+        final UUID id = UUID.fromString(new ObjectMapper().readTree(response).get("id").asText());
+        final PlatformUserTierEntity saved = platformUserTierJpaRepository.findById(id).orElseThrow();
+        assertThat(saved.getTierPrice()).isEqualTo(25);
+        assertThat(saved.getStripPriceId()).isNull();
+        platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(id, "price_preserved", saved.getTierName(),
+                saved.getTierPrice(), saved.getTierDescription(), saved.getAllowedNumberOfRegisteredClients(),
+                saved.getAllowedNumberOfGlobalUsers(), saved.getAllowedNumberOfGlobalScopes(), saved.getAllowedNumberOfGlobalAuthorities(), true, "prod_preserved", false));
+
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Updated", 30)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(30))
+                .andExpect(jsonPath("$.stripePriceId").value("price_preserved"));
+        assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().getTierName()).isEqualTo("Updated");
+        org.mockito.Mockito.verifyNoInteractions(tierSynchronizationService);
+    }
+
+    @Test
+    void adminTierRequestsValidateInputAndRejectMissingTiers() throws Exception {
+        final String email = uniqueEmail("tier-admin-validation");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", -1)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", 25)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminCanExplicitlySynchronizeAndReceivesErrorsWhenSynchronizationFails() throws Exception {
+        final String email = uniqueEmail("tier-admin-sync");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(tierSynchronizationService).synchronize();
+        org.mockito.Mockito.doThrow(new IllegalStateException("Unable to synchronize 1 tier(s) with Stripe."))
+                .when(tierSynchronizationService).synchronize();
+        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void inactiveTiersRemainVisibleToAdminsButAreNotOfferedToSubscribers() throws Exception {
+        final String email = uniqueEmail("tier-active");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID,
+                List.of("ROLE_PLATFORM_USER", "ROLE_PLATFORM_ADMIN"));
+        final String body = tierRequestJson("Inactive tier", 26).replace("\"active\":true", "\"active\":false");
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.active").value(false))
+                .andReturn().getResponse().getContentAsString();
+        final String id = objectMapper.readTree(response).get("id").asText();
+        assertThat(platformUserTierJpaRepository.findById(UUID.fromString(id)).orElseThrow().isActive()).isFalse();
+        mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(false)));
+        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty());
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Activated tier", 26)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(true)));
+    }
+
+    @Test
+    void duplicateTierPricesAreRejectedOnCreateAndUpdate() throws Exception {
+        final String email = uniqueEmail("tier-price-unique");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        final String first = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("First unique price", 735)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        final String id = objectMapper.readTree(first).get("id").asText();
+        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Duplicate price", 735)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("A tier with this price already exists."));
+        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Second unique price", 736)))
+                .andExpect(status().isCreated());
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Conflicting update", 736)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("A tier with this price already exists."));
+        assertThat(platformUserTierJpaRepository.findById(UUID.fromString(id)).orElseThrow().getTierPrice()).isEqualTo(735);
+    }
+
+    @Test
+    void adminCanReplaceButCannotRemoveTheBaseTier() throws Exception {
+        final PlatformUserTier previousBase = tierService.resolveStarterTier();
+        try {
+            final String email = uniqueEmail("tier-base-flag");
+            savePlatformUser(email, "Password123!");
+            final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+            final String body = tierRequestJson("Explicit base", 739).replace("\"baseTier\":false", "\"baseTier\":true");
+            final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.baseTier").value(true))
+                    .andReturn().getResponse().getContentAsString();
+            final UUID id = UUID.fromString(objectMapper.readTree(response).get("id").asText());
+            assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().isBaseTier()).isTrue();
+            assertThat(platformUserTierJpaRepository.findById(previousBase.getId()).orElseThrow().isBaseTier()).isFalse();
+            assertThat(platformUserTierJpaRepository.findAll().stream().filter(PlatformUserTierEntity::isBaseTier).count()).isEqualTo(1);
+            mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Not a base tier", 739)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("A base tier is required. Select another tier as base instead of clearing the current one."));
+            assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().isBaseTier()).isTrue();
+        } finally {
+            tierService.saveTier(previousBase);
+        }
+    }
+
+    @Test
+    void aTierWithActiveSubscriptionsCannotBecomeTheBaseTier() throws Exception {
+        final PlatformUserTier previousBase = tierService.resolveStarterTier();
+        final String email = uniqueEmail("tier-base-subscribed");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Subscribed tier", 744)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        final UUID id = UUID.fromString(objectMapper.readTree(response).get("id").asText());
+        when(stripeService.hasActiveSubscriptionsForTier(any(PlatformUserTier.class))).thenReturn(true);
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tierRequestJson("Subscribed tier", 744).replace("\"baseTier\":false", "\"baseTier\":true")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This tier cannot be the base tier while it has active subscriptions."));
+        assertThat(tierService.resolveStarterTier().getId()).isEqualTo(previousBase.getId());
+        assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().isBaseTier()).isFalse();
+    }
+
+    @Test
+    void stripeLookupFailureLeavesTheBaseTierUnchanged() throws Exception {
+        final PlatformUserTier previousBase = tierService.resolveStarterTier();
+        final String email = uniqueEmail("tier-base-stripe-failure");
+        savePlatformUser(email, "Password123!");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Unverified tier", 745)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        final UUID id = UUID.fromString(objectMapper.readTree(response).get("id").asText());
+        when(stripeService.hasActiveSubscriptionsForTier(any(PlatformUserTier.class)))
+                .thenThrow(new com.stripe.exception.ApiConnectionException("Stripe unavailable"));
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tierRequestJson("Unverified tier", 745).replace("\"baseTier\":false", "\"baseTier\":true")))
+                .andExpect(status().isBadGateway());
+        assertThat(tierService.resolveStarterTier().getId()).isEqualTo(previousBase.getId());
+        assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().isBaseTier()).isFalse();
+    }
+
+    private String tierRequestJson(final String name, final int price) throws Exception {
+        return new ObjectMapper().writeValueAsString(Map.of("name", name, "price", price,
+                "description", "Tier description", "allowedNumberOfRegisteredClients", 5,
+                "allowedNumberOfGlobalUsers", 500, "allowedNumberOfGlobalScopes", 50, "allowedNumberOfGlobalAuthorities", 50, "active", true, "baseTier", false));
     }
 
     private CreatedPlatformClient createRegisteredClientViaPlatformApi(final String bearerToken,
@@ -999,8 +1198,8 @@ public class PlatformApiIntegrationTest {
                                .stripePriceId(tierEntity.getStripPriceId())
                                .name(tierEntity.getTierName())
                                .price(tierEntity.getTierPrice())
+                               .baseTier(tierEntity.isBaseTier())
                                .description(tierEntity.getTierDescription())
-                               .tierOrder(tierEntity.getTierOrder())
                                .allowedNumberOfRegisteredClients(tierEntity.getAllowedNumberOfRegisteredClients())
                                .allowedNumberOfGlobalUsers(tierEntity.getAllowedNumberOfGlobalUsers())
                                .allowedNumberOfGlobalScopes(tierEntity.getAllowedNumberOfGlobalScopes())
@@ -1039,6 +1238,9 @@ public class PlatformApiIntegrationTest {
     }
 
     private void ensureBasicTierExists() {
+        if (platformUserTierJpaRepository.findByTierPrice(0).isEmpty()) {
+            platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(null, null, "FREE", 0, "Free tier", 1, 100, 20, 20, true, null, true));
+        }
         if (platformUserTierJpaRepository.findByTierNameIgnoreCase("BASIC").isPresent()) {
             return;
         }
@@ -1047,14 +1249,13 @@ public class PlatformApiIntegrationTest {
                 null,
                 null,
                 "BASIC",
-                0,
+                15,
                 "A starter production tier for smaller teams that need a few clients and enough room for regular user activity.",
-                1,
                 5,
                 500,
                 500,
-                500
-        ));
+                500, true, null
+        , false));
     }
 
     private String bearerToken(final String subject,

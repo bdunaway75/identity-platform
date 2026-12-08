@@ -73,6 +73,7 @@ export const APP_ENDPOINTS = {
       `${platformBaseEndpoint}/subscription/portal`,
       import.meta.env.VITE_PLATFORM_SUBSCRIPTION_PORTAL_ENDPOINT
     ),
+    adminTiers: `${registeredClientBaseEndpoint}/admin/tiers`,
     registeredClients: {
       base: registeredClientBaseEndpoint,
       create: resolveEndpointUrl(

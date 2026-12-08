@@ -54,7 +54,7 @@ public class SecurityConfig {
                                        .filter(origin -> !origin.isEmpty())
                                        .collect(Collectors.toList()));
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         return config;
     }
 

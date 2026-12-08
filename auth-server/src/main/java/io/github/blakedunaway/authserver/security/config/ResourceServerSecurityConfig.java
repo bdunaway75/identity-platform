@@ -101,7 +101,7 @@ public class ResourceServerSecurityConfig {
                                   .forEach(authorities::add);
             }
             authorities.remove(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
-            if (!platformUser.getTier().isBaseTier()) {
+            if (platformUser.getTier() != null && !platformUser.getTier().isBaseTier()) {
                 authorities.add(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
             }
             return new PlatformUserJwtAuthenticationToken(jwt, authorities, platformUser.getEmail(), platformUser);

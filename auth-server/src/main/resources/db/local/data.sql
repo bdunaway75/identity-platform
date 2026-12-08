@@ -54,54 +54,15 @@ WHERE client.client_id = 'identity-platform'
   AND NOT EXISTS (SELECT 1 FROM auth.authorities existing
                   WHERE existing.registered_client_id = client.registered_client_id AND existing.authority_name = 'ROLE_PLATFORM_USER');
 
--- Example development limits and prices.
-INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
-     allowed_number_of_registered_clients, allowed_number_of_global_user,
-     allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'FREE', 0, 0, 'Free local development tier', 1, 100, 20, 20
-FROM (VALUES (0))
-WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'FREE');
-
-INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
-     allowed_number_of_registered_clients, allowed_number_of_global_user,
-     allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'BASIC', 1, 1000, 'Basic local development tier', 5, 500, 500, 500
-FROM (VALUES (0))
-WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'BASIC');
-
-INSERT INTO auth.platform_user_tier
-    (tier_id, tier_name, tier_order, tier_price, tier_description,
-     allowed_number_of_registered_clients, allowed_number_of_global_user,
-     allowed_number_of_global_scopes, allowed_number_of_global_authorities)
-SELECT UUID(), 'PRO', 2, 2500, 'Pro local development tier', 20, 5000, 1000, 1000
-FROM (VALUES (0))
-WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user_tier WHERE UPPER(tier_name) = 'PRO');
-
--- Populate price IDs on both fresh databases and tiers seeded before prices were configured.
-UPDATE auth.platform_user_tier
-SET price_id = 'price_1Uf635Jxf01Ug8AutSNonvwP'
-WHERE UPPER(tier_name) = 'FREE' AND (price_id IS NULL OR TRIM(price_id) = '');
-
-UPDATE auth.platform_user_tier
-SET price_id = 'price_1Uf63hJxf01Ug8AueY5snIUQ'
-WHERE UPPER(tier_name) = 'BASIC' AND (price_id IS NULL OR TRIM(price_id) = '');
-
-UPDATE auth.platform_user_tier
-SET price_id = 'price_1Uf64BJxf01Ug8AuGqdNJtPk'
-WHERE UPPER(tier_name) = 'PRO' AND (price_id IS NULL OR TRIM(price_id) = '');
-
 -- Verified local account: local@example.com / LocalDev123!
 INSERT INTO auth.platform_user
     (id, email, password_hash, is_verified, is_locked, is_expired,
-     is_credentials_expired, is_demo_user, created_at, updated_at, user_attributes, tier_id)
+     is_credentials_expired, is_demo_user, created_at, updated_at, user_attributes)
 SELECT UUID(), 'local@example.com',
        '$argon2id$v=19$m=65536,t=2,p=1$7uRc/StpT+KI7AMnn6xzJA$Mr4PLCpQomDk7YspvIybs6+7nUWlX2TY0sPq3698b44',
-       TRUE, FALSE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}', tier.tier_id
-FROM auth.platform_user_tier tier
-WHERE UPPER(tier.tier_name) = 'FREE'
-  AND NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'local@example.com');
+       TRUE, FALSE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
+FROM (VALUES (0))
+WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'local@example.com');
 
 INSERT INTO auth.platform_user_authorities (user_id, authority_id)
 SELECT platform_user.id, authority.authority_id
@@ -109,5 +70,31 @@ FROM auth.platform_user platform_user
 JOIN auth.authorities authority ON authority.authority_name = 'ROLE_PLATFORM_USER'
 JOIN auth.registered_client client ON client.registered_client_id = authority.registered_client_id
 WHERE LOWER(platform_user.email) = 'local@example.com' AND client.client_id = 'identity-platform'
+  AND NOT EXISTS (SELECT 1 FROM auth.platform_user_authorities existing
+                  WHERE existing.user_id = platform_user.id AND existing.authority_id = authority.authority_id);
+
+-- Local administrator: admin@example.com / LocalDev123!
+INSERT INTO auth.authorities (authority_id, registered_client_id, authority_name)
+SELECT UUID(), client.registered_client_id, 'ROLE_PLATFORM_ADMIN'
+FROM auth.registered_client client
+WHERE client.client_id = 'identity-platform'
+  AND NOT EXISTS (SELECT 1 FROM auth.authorities existing
+                  WHERE existing.registered_client_id = client.registered_client_id AND existing.authority_name = 'ROLE_PLATFORM_ADMIN');
+
+INSERT INTO auth.platform_user
+    (id, email, password_hash, is_verified, is_locked, is_expired,
+     is_credentials_expired, is_demo_user, created_at, updated_at, user_attributes)
+SELECT UUID(), 'admin@example.com',
+       '$argon2id$v=19$m=65536,t=2,p=1$7uRc/StpT+KI7AMnn6xzJA$Mr4PLCpQomDk7YspvIybs6+7nUWlX2TY0sPq3698b44',
+       TRUE, FALSE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
+FROM (VALUES (0))
+WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'admin@example.com');
+
+INSERT INTO auth.platform_user_authorities (user_id, authority_id)
+SELECT platform_user.id, authority.authority_id
+FROM auth.platform_user platform_user
+JOIN auth.authorities authority ON authority.authority_name IN ('ROLE_PLATFORM_USER', 'ROLE_PLATFORM_ADMIN')
+JOIN auth.registered_client client ON client.registered_client_id = authority.registered_client_id
+WHERE LOWER(platform_user.email) = 'admin@example.com' AND client.client_id = 'identity-platform'
   AND NOT EXISTS (SELECT 1 FROM auth.platform_user_authorities existing
                   WHERE existing.user_id = platform_user.id AND existing.authority_id = authority.authority_id);

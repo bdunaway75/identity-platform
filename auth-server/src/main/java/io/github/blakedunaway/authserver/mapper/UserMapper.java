@@ -141,11 +141,13 @@ public class UserMapper {
 
         return PlatformUserTier.builder()
                                .stripePriceId(platformUserTierEntity.getStripPriceId())
+                               .stripeProductId(platformUserTierEntity.getStripeProductId())
+                               .active(platformUserTierEntity.isActive())
+                               .baseTier(platformUserTierEntity.isBaseTier())
                                .id(platformUserTierEntity.getTierId())
                                .name(platformUserTierEntity.getTierName())
                                .price(platformUserTierEntity.getTierPrice())
                                .description(platformUserTierEntity.getTierDescription())
-                               .tierOrder(platformUserTierEntity.getTierOrder())
                                .allowedNumberOfRegisteredClients(platformUserTierEntity.getAllowedNumberOfRegisteredClients())
                                .allowedNumberOfGlobalUsers(platformUserTierEntity.getAllowedNumberOfGlobalUsers())
                                .allowedNumberOfGlobalScopes(platformUserTierEntity.getAllowedNumberOfGlobalScopes())
@@ -163,11 +165,13 @@ public class UserMapper {
                                           platformUserTier.getName(),
                                           platformUserTier.getPrice(),
                                           platformUserTier.getDescription(),
-                                          platformUserTier.getTierOrder(),
                                           platformUserTier.getAllowedNumberOfRegisteredClients(),
                                           platformUserTier.getAllowedNumberOfGlobalUsers(),
                                           platformUserTier.getAllowedNumberOfGlobalScopes(),
-                                          platformUserTier.getAllowedNumberOfGlobalAuthorities());
+                                          platformUserTier.getAllowedNumberOfGlobalAuthorities(),
+                                          platformUserTier.isActive(),
+                                          platformUserTier.getStripeProductId(),
+                                          platformUserTier.isBaseTier());
     }
 
     RegisteredClientEntity registeredClientIdToRegisteredClientEntity(final UUID registeredClientId) {
