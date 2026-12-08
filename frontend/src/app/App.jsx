@@ -155,10 +155,7 @@ export default function App() {
                     path="/roadmap"
                     element={<RoadMap/>}
                 />
-            </Route>
-
-            <Route element={<RequireAuth/>}>
-                <Route element={<SubscribedAppShell/>}>
+                <Route element={<RequireAuth/>}>
                     <Route
                         path="/home"
                         element={<Home/>}
