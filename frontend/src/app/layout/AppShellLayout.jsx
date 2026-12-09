@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {useNavBar} from "../context/NavBarContext.jsx";
-import { userManager } from "../../features/auth/services/oidc";
+import NavigationIcon from "./NavigationIcon.jsx";
+
+const navigationSections = ["Overview", "Workspace", "Account", "Resources"];
 
 const creatorLinks = [
   {
@@ -101,17 +103,30 @@ export default function AppShellLayout() {
     : (isAuthActionPending ? "Logging In..." : "Login");
 
   const renderNavLinks = (className) =>
-    navItemList.map((item) => (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        end={item.end}
-        className={() => `${className}${item.matches(currentPath) ? " active" : ""}`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        {item.label}
-      </NavLink>
-    ));
+    navigationSections.map((section) => {
+      const items = navItemList.filter((item) => item.section === section);
+      if (items.length === 0) return null;
+
+      return (
+        <section className="nav-section" aria-label={section} key={section}>
+          <div className="nav-section-label">{section}</div>
+          <div className="nav-section-links">
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={() => className + (item.matches(currentPath) ? " active" : "")}
+                onClick={() => setIsMobileNavOpen(false)}
+              >
+                <NavigationIcon to={item.to} />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </section>
+      );
+    });
 
   const renderCreatorLinks = (className) =>
     creatorLinks.map((link) => (

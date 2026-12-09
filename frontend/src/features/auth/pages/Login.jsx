@@ -30,7 +30,7 @@ export default function Login() {
             <img className="auth-brand-logo" src="/ip-favicon.png" alt="Identity Platform logo" />
           </div>
           <div className="login-kicker">Identity Platform</div>
-          <h1>Please sign in.</h1>
+          <h1>Welcome back.</h1>
           <p className="login-copy">
             Sign in with your platform account, or use a demo access code if you were given one.
           </p>
@@ -51,7 +51,7 @@ export default function Login() {
           </Link>
 
           <div className="login-footer">
-            Authorized users only
+            Your workspace, one sign-in away
             <br />
             Need a code? <a href="mailto:support@identificationplatform.com">support@identificationplatform.com</a>
           </div>

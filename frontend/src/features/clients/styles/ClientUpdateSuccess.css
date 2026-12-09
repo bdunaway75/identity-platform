@@ -20,7 +20,7 @@
     background:
         radial-gradient(circle at 20% 18%, rgba(34, 211, 238, 0.12), transparent 24%),
         radial-gradient(circle at 80% 12%, rgba(34, 197, 94, 0.14), transparent 22%),
-        linear-gradient(180deg, rgba(9, 13, 24, 0.96), rgba(5, 10, 20, 0.98));
+        linear-gradient(180deg, var(--surface), var(--surface));
     pointer-events: none;
 }
 
@@ -32,12 +32,11 @@
     gap: 0.85rem;
     padding: 1.7rem 1.5rem 1.35rem;
     border-radius: 26px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border-subtle);
     background:
-        linear-gradient(180deg, rgba(10, 18, 28, 0.94), rgba(7, 12, 22, 0.98)),
-        radial-gradient(circle at top, rgba(74, 222, 128, 0.14), transparent 38%);
+        var(--surface);
     box-shadow:
-        0 30px 80px rgba(0, 0, 0, 0.38),
+        0 30px 80px rgba(30, 42, 70, 0.07),
         inset 0 1px 0 rgba(255, 255, 255, 0.04);
     text-align: center;
 }
@@ -48,7 +47,7 @@
     border-radius: 999px;
     border: 1px solid rgba(74, 222, 128, 0.18);
     background: rgba(74, 222, 128, 0.08);
-    color: rgba(220, 252, 231, 0.94);
+    color: var(--text-main);
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.14em;
@@ -57,14 +56,14 @@
 
 .client-update-success-title {
     margin: 0.15rem 0 0;
-    color: rgba(248, 250, 252, 0.98);
+    color: var(--text-main);
     font-size: clamp(1.7rem, 3vw, 2.3rem);
     line-height: 1.02;
     letter-spacing: -0.06em;
 }
 
 .client-update-success-id {
-    color: rgba(147, 197, 253, 0.82);
+    color: var(--accent);
     font-size: 0.78rem;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     word-break: break-word;
@@ -72,7 +71,7 @@
 
 .client-update-success-copy {
     margin: 0;
-    color: rgba(226, 232, 240, 0.72);
+    color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.55;
 }
@@ -83,12 +82,12 @@
     margin-top: -0.1rem;
     padding: 0.72rem 0.8rem;
     border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-subtle);
+    background: rgba(45, 58, 85, 0.025);
 }
 
 .client-update-success-detail-label {
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--text-muted);
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -96,7 +95,7 @@
 }
 
 .client-update-success-detail-value {
-    color: rgba(236, 254, 255, 0.94);
+    color: var(--text-main);
     font-size: 0.8rem;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     word-break: break-word;
@@ -110,7 +109,7 @@
 }
 
 .client-update-success-redirect-copy {
-    color: rgba(255, 255, 255, 0.56);
+    color: var(--text-muted);
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -124,8 +123,8 @@
     gap: 0.75rem;
     padding: 0.7rem 0.8rem;
     border-radius: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-subtle);
+    background: rgba(45, 58, 85, 0.025);
 }
 
 .client-update-success-countdown-window {
@@ -136,11 +135,10 @@
     border-radius: 16px;
     border: 1px solid rgba(34, 211, 238, 0.18);
     background:
-        linear-gradient(180deg, rgba(7, 16, 28, 0.98), rgba(8, 28, 45, 0.88)),
-        radial-gradient(circle at top, rgba(34, 211, 238, 0.12), transparent 48%);
+        var(--surface);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.05),
-        0 12px 24px rgba(0, 0, 0, 0.18);
+        0 12px 24px rgba(30, 42, 70, 0.07);
 }
 
 .client-update-success-countdown-window::before,
@@ -156,12 +154,12 @@
 
 .client-update-success-countdown-window::before {
     top: 0;
-    background: linear-gradient(180deg, rgba(2, 6, 23, 0.7), rgba(2, 6, 23, 0));
+    background: linear-gradient(180deg, var(--surface), var(--surface-muted));
 }
 
 .client-update-success-countdown-window::after {
     bottom: 0;
-    background: linear-gradient(180deg, rgba(2, 6, 23, 0), rgba(2, 6, 23, 0.72));
+    background: linear-gradient(180deg, var(--surface-muted), var(--surface));
 }
 
 .client-update-success-countdown-strip {
@@ -172,7 +170,7 @@
     height: 3.2rem;
     display: grid;
     place-items: center;
-    color: rgba(248, 250, 252, 0.98);
+    color: var(--text-main);
     font-size: 1.9rem;
     font-weight: 800;
     letter-spacing: -0.08em;
@@ -185,7 +183,7 @@
 }
 
 .client-update-success-countdown-label {
-    color: rgba(226, 232, 240, 0.9);
+    color: var(--text-main);
     font-size: 0.82rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -197,7 +195,7 @@
     height: 0.38rem;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(45, 58, 85, 0.025);
 }
 
 .client-update-success-progress-bar {
@@ -215,12 +213,12 @@
     min-height: 2.15rem;
     padding: 0.48rem 0.85rem;
     border-radius: 999px;
-    color: rgba(226, 232, 240, 0.84);
+    color: var(--text-muted);
     font-size: 0.73rem;
     font-weight: 700;
     text-decoration: none;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(45, 58, 85, 0.025);
+    border: 1px solid var(--border-subtle);
     transition:
         border-color 140ms ease,
         background-color 140ms ease,
@@ -229,9 +227,9 @@
 }
 
 .client-update-success-link:hover {
-    color: rgba(255, 255, 255, 0.96);
-    border-color: rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    border-color: var(--border-subtle);
+    background: rgba(45, 58, 85, 0.025);
     transform: translateY(-1px);
 }
 

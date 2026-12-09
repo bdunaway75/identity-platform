@@ -7,6 +7,7 @@ const DEFAULT_NAV_ITEMS = new Map([
         {
             to: "/",
             label: "Welcome",
+            section: "Overview",
             end: true,
             matches: (pathname) => pathname === "/" || pathname === "/welcome",
         },
@@ -16,6 +17,7 @@ const DEFAULT_NAV_ITEMS = new Map([
         {
             to: "/docs",
             label: "Documentation",
+            section: "Resources",
             end: false,
             matches: (pathname) => pathname.startsWith("/docs"),
         },
@@ -25,6 +27,7 @@ const DEFAULT_NAV_ITEMS = new Map([
         {
             to: "/roadmap",
             label: "Road map",
+            section: "Resources",
             end: true,
             matches: (pathname) => pathname === "/roadmap",
         },

@@ -69,6 +69,7 @@ export function SubscriptionProvider({children}) {
                     {
                         to: "/home",
                         label: "Dashboard",
+                        section: "Overview",
                         end: true,
                         matches: (pathname) => pathname === "/home",
                     },
@@ -80,6 +81,7 @@ export function SubscriptionProvider({children}) {
                 next.set("/admin", {
                     to: "/admin",
                     label: "Admin",
+                    section: "Account",
                     end: false,
                     matches: (pathname) => pathname.startsWith("/admin"),
                 });
@@ -89,6 +91,7 @@ export function SubscriptionProvider({children}) {
                 next.set("/clients", {
                     to: "/clients",
                     label: "Registry",
+                    section: "Workspace",
                     end: false,
                     matches: (pathname) =>
                         pathname.startsWith("/clients") && pathname !== "/clients/new",
@@ -96,6 +99,7 @@ export function SubscriptionProvider({children}) {
                 next.set("/clients/new", {
                     to: "/clients/new",
                     label: "New Client",
+                    section: "Workspace",
                     end: false,
                     matches: (pathname) => pathname === "/clients/new",
                 });
@@ -103,6 +107,7 @@ export function SubscriptionProvider({children}) {
                 next.set("/clients", {
                     to: "/clients",
                     label: "Clients",
+                    section: "Workspace",
                     end: false,
                     matches: (pathname) => pathname.startsWith("/clients"),
                 });
@@ -111,18 +116,21 @@ export function SubscriptionProvider({children}) {
             next.set("/subscriptions", {
                 to: "/subscriptions",
                 label: "Subscription",
+                section: "Account",
                 end: false,
                 matches: (pathname) => pathname.startsWith("/subscriptions"),
             });
             next.set("/docs", {
                 to: "/docs",
                 label: "Documentation",
+                section: "Resources",
                 end: false,
                 matches: (pathname) => pathname.startsWith("/docs"),
             });
             next.set("/roadmap", {
                 to: "/roadmap",
                 label: "Road map",
+                section: "Resources",
                 end: true,
                 matches: (pathname) => pathname === "/roadmap",
             });
