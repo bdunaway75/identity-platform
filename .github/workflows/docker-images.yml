@@ -66,8 +66,13 @@ jobs:
           username: ${{ secrets.DROPLET_USER }}
           key: ${{ secrets.DROPLET_SSH_KEY }}
           script: |
+            set -e
             cd ${{ secrets.DROPLET_DEPLOY_PATH }}
             git fetch origin
             git reset --hard origin/main
-            docker compose --env-file .env pull
-            docker compose --env-file .env up -d --force-recreate
+            sudo cp deploy/nginx/identificationplatform.conf /etc/nginx/sites-available/identificationplatform.com
+            sudo ln -sfn /etc/nginx/sites-available/identificationplatform.com /etc/nginx/sites-enabled/identificationplatform.com
+            sudo nginx -t
+            sudo systemctl reload nginx
+            docker compose --project-directory . -f deploy/docker-compose.yml --env-file .env pull
+            docker compose --project-directory . -f deploy/docker-compose.yml --env-file .env up -d --force-recreate
