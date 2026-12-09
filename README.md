@@ -31,8 +31,8 @@ The goal was not just to support OAuth 2.0 and OpenID Connect, but to build a sy
 
 - `auth-server/` - Spring Boot authorization server, platform API, hosted login and signup views, billing hooks, persistence
 - `frontend/` - React + Vite control panel for dashboard, registry, user detail, subscriptions, and docs
-- `docker-compose.yml` - deployment-oriented compose file using published images plus Redis
-- `nginx.conf` - routes SPA traffic to the frontend and auth/OIDC paths to the backend
+- `deploy/docker-compose.yml` - deployment-oriented compose file using published images plus Redis
+- `deploy/nginx/nginx.conf` - routes SPA traffic to the frontend and auth/OIDC paths to the backend
 
 ## Core Model
 
