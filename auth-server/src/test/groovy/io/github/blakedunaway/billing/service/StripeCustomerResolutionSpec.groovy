@@ -38,7 +38,7 @@ class StripeCustomerResolutionSpec extends Specification {
         1 * remoteCustomers.retrieve('cus_old') >> new Customer(id: 'cus_old')
         0 * remoteCustomers.create(_, _)
         0 * customers.save(_)
-        result.is(existing)
+        result.id == 'cus_old'
     }
 
     def 'a deleted or missing customer is replaced and its mapping saved'() {
@@ -56,7 +56,7 @@ class StripeCustomerResolutionSpec extends Specification {
             options.idempotencyKey == "stripe-customer-${user.id}-replace-cus_old"
         }) >> new Customer(id: 'cus_new')
         1 * customers.save({ it.platformUserId == user.id && it.stripeCustomerId == 'cus_new' }) >> { StripeCustomer customer -> customer }
-        result.stripeCustomerId == 'cus_new'
+        result.id == 'cus_new'
 
         where:
         missing << [false, true]

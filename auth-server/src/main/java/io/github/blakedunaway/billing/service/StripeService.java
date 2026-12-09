@@ -5,8 +5,8 @@ import com.stripe.StripeClient;
 import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
-import com.stripe.model.Price;
 import com.stripe.model.InvoicePayment;
+import com.stripe.model.Price;
 import com.stripe.model.Refund;
 import com.stripe.model.Subscription;
 import com.stripe.model.SubscriptionItem;
@@ -183,7 +183,7 @@ public class StripeService {
         final PriceListParams prices = PriceListParams.builder().setProduct(productId).setLimit(100L).build();
         for (final Price price : stripeClient.v1().prices().list(prices).autoPagingIterable()) {
             final SubscriptionListParams subscriptions = SubscriptionListParams.builder().setPrice(price.getId())
-                    .setStatus(SubscriptionListParams.Status.ACTIVE).setLimit(1L).build();
+                                                                               .setStatus(SubscriptionListParams.Status.ACTIVE).setLimit(1L).build();
             if (!stripeClient.v1().subscriptions().list(subscriptions).getData().isEmpty()) {
                 return true;
             }
@@ -209,14 +209,14 @@ public class StripeService {
         return subscriptions;
     }
 
-    private StripeCustomer getOrCreateCustomer(final PlatformUser user) throws StripeException {
+    private Customer getOrCreateCustomer(final PlatformUser user) throws StripeException {
         final StripeCustomer existing = stripeCustomerService.findByPlatformUserId(user.getId());
 
         if (existing != null) {
             try {
                 final Customer customer = stripeClient.v1().customers().retrieve(existing.getStripeCustomerId());
                 if (!Boolean.TRUE.equals(customer.getDeleted())) {
-                    return existing;
+                    return customer;
                 }
             } catch (final InvalidRequestException failure) {
                 if (!"resource_missing".equals(failure.getCode())) { //resource_missing indicates the customer doesnt exist on stripe
@@ -231,10 +231,11 @@ public class StripeService {
                                                                         + (existing == null ? "" : "-replace-" + existing.getStripeCustomerId()))
                                                      .build();
         final Customer customer = stripeClient.v1().customers().create(params, options);
-        return stripeCustomerService.save(StripeCustomer.builder()
-                                                        .platformUserId(user.getId())
-                                                        .stripeCustomerId(customer.getId())
-                                                        .build());
+        stripeCustomerService.save(StripeCustomer.builder()
+                                                 .platformUserId(user.getId())
+                                                 .stripeCustomerId(customer.getId())
+                                                 .build());
+        return customer;
     }
 
     public Subscription retrieveSubscription(final String subscriptionId) throws StripeException {
@@ -249,8 +250,8 @@ public class StripeService {
 
     public Session createSubscriptionPortalSession(final PlatformUser platformUser,
                                                    final String stripePriceId) throws StripeException {
-        final StripeCustomer customer = getOrCreateCustomer(platformUser);
-        if (claimManager.lockCustomer(customer.getStripeCustomerId())) {
+        final Customer customer = getOrCreateCustomer(platformUser);
+        if (claimManager.lockCustomer(customer.getId())) {
             try {
                 final PlatformUserTier targetTier = platformUserTierService.resolvePlatformUserTier(stripePriceId);
                 if (targetTier != null && !targetTier.isActive()) {
@@ -266,12 +267,12 @@ public class StripeService {
                     log.warn(message);
                     throw new UnsupportedOperationException(message);
                 }
-                final List<Subscription> subscriptions = findActiveSubscriptionsByCustomerId(customer.getStripeCustomerId());
+                final List<Subscription> subscriptions = findActiveSubscriptionsByCustomerId(customer.getId());
                 Subscription subscription;
                 if (ListUtils.emptyIfNull(subscriptions).isEmpty()) {
                     final SubscriptionCreateParams subParams =
                             SubscriptionCreateParams.builder()
-                                                    .setCustomer(customer.getStripeCustomerId())
+                                                    .setCustomer(customer.getId())
                                                     .addItem(SubscriptionCreateParams.Item.builder()
                                                                                           .setPrice(
                                                                                                   platformUserTierService.resolveStarterTier()
@@ -286,7 +287,7 @@ public class StripeService {
                                                + subscription.getId();
                 final SessionCreateParams params =
                         SessionCreateParams.builder()
-                                           .setCustomer(customer.getStripeCustomerId())
+                                           .setCustomer(customer.getId())
                                            .setReturnUrl(frontendOrigin + "/subscriptions")
                                            .setFlowData(FlowData.builder()
                                                                 .setType(FlowData.Type.SUBSCRIPTION_UPDATE_CONFIRM)
@@ -312,20 +313,43 @@ public class StripeService {
                                                                                                                        .build())
                                                                 .build())
                                            .build();
-                return stripeClient.v1()
-                                   .billingPortal()
-                                   .sessions()
-                                   .create(params);
+                final boolean paymentMethodRequired = targetTier.getPrice() > 0 && !hasDefaultPaymentMethod(customer, subscription);
+                final Session confirmation = stripeClient.v1().billingPortal().sessions().create(params);
+                return paymentMethodRequired ? createPaymentMethodPortalSession(customer.getId(), confirmation) : confirmation;
             } catch (Exception e) {
                 log.error("Unable to create subscription portal", e);
                 throw e;
             } finally {
-                claimManager.unlockCustomer(customer.getStripeCustomerId());
+                claimManager.unlockCustomer(customer.getId());
             }
         } else {
-            log.info("Customer account {} is currently being processed by another thread", customer.getStripeCustomerId());
+            log.info("Customer account {} is currently being processed by another thread", customer.getId());
             throw new InternalServerErrorException("Customer account is processing updates.");
         }
+    }
+
+    private boolean hasDefaultPaymentMethod(final Customer customer, final Subscription subscription) {
+        return StringUtils.isNotBlank(subscription.getDefaultPaymentMethod()) || StringUtils.isNotBlank(subscription.getDefaultSource())
+               || (customer.getInvoiceSettings() != null && StringUtils.isNotBlank(customer.getInvoiceSettings().getDefaultPaymentMethod()))
+               || StringUtils.isNotBlank(customer.getDefaultSource());
+    }
+
+    private Session createPaymentMethodPortalSession(final String customerId, final Session confirmation) throws StripeException {
+        final SessionCreateParams params = SessionCreateParams.builder()
+                                                              .setCustomer(customerId)
+                                                              .setConfiguration(confirmation.getConfiguration())
+                                                              .setReturnUrl(frontendOrigin + "/subscriptions")
+                                                              .setFlowData(FlowData.builder()
+                                                                                   .setType(FlowData.Type.PAYMENT_METHOD_UPDATE)
+                                                                                   .setAfterCompletion(AfterCompletion.builder()
+                                                                                                                      .setType(AfterCompletion.Type.REDIRECT)
+                                                                                                                      .setRedirect(Redirect.builder()
+                                                                                                                                           .setReturnUrl(confirmation.getUrl())
+                                                                                                                                           .build())
+                                                                                                                      .build())
+                                                                                   .build())
+                                                              .build();
+        return stripeClient.v1().billingPortal().sessions().create(params);
     }
 
     public void refundInvoice(final String invoiceId) throws StripeException {
