@@ -10,10 +10,9 @@
 }
 
 .dashboard-page .client-title {
-  color: rgba(244, 247, 255, 0.98);
+  color: var(--text-main);
   text-shadow:
-    0 0 24px rgba(99, 102, 241, 0.14),
-    0 0 12px rgba(34, 211, 238, 0.08);
+    none;
   letter-spacing: -0.055em;
 }
 
@@ -44,9 +43,9 @@
   gap: 0.75rem;
   padding: 0.95rem 1rem;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+    linear-gradient(180deg, rgba(45, 58, 85, 0.025), rgba(45, 58, 85, 0.025)),
     radial-gradient(circle at top right, rgba(34, 211, 238, 0.08), transparent 42%);
 }
 
@@ -71,19 +70,19 @@
 }
 
 .dashboard-usage-title {
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--text-main);
   font-size: 0.9rem;
   font-weight: 700;
 }
 
 .dashboard-usage-caption {
   margin-top: 0.2rem;
-  color: rgba(255, 255, 255, 0.56);
+  color: var(--text-muted);
   font-size: 0.72rem;
 }
 
 .dashboard-usage-ratio {
-  color: rgba(255, 255, 255, 0.96);
+  color: var(--text-main);
   font-size: 1.02rem;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -95,8 +94,8 @@
   height: 0.7rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(45, 58, 85, 0.025);
+  border: 1px solid var(--border-subtle);
 }
 
 .dashboard-progress-fill {
@@ -169,7 +168,7 @@
 }
 
 .dashboard-activity-heading {
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -177,8 +176,8 @@
 .dashboard-activity-empty {
   padding: 0.9rem 0.95rem;
   border-radius: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.56);
+  border: 1px dashed var(--border-subtle);
+  color: var(--text-muted);
   font-size: 0.73rem;
   text-align: center;
 }
@@ -193,7 +192,7 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(8rem, 1fr) auto;
   gap: 0.7rem;
   padding: 0 0.25rem;
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--text-muted);
   font-size: 0.64rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -212,7 +211,7 @@
 }
 
 .dashboard-activity-table-scroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(45, 58, 85, 0.025);
   border-radius: 999px;
 }
 
@@ -233,8 +232,8 @@
   align-items: center;
   padding: 0.72rem 0.8rem;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  background: rgba(45, 58, 85, 0.025);
   transition:
     border-color 140ms ease,
     background-color 140ms ease;
@@ -250,7 +249,7 @@
 }
 
 .dashboard-activity-cell-time {
-  color: rgba(255, 255, 255, 0.64);
+  color: var(--text-muted);
   font-size: 0.71rem;
   line-height: 1.35;
 }
@@ -262,7 +261,7 @@
 }
 
 .dashboard-activity-title {
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
   font-size: 0.74rem;
   font-weight: 600;
   line-height: 1.35;
@@ -280,7 +279,7 @@
   border-radius: 999px;
   border: 1px solid rgba(34, 211, 238, 0.22);
   background: linear-gradient(135deg, rgba(37, 99, 235, 0.36), rgba(34, 211, 238, 0.3));
-  color: rgba(224, 242, 254, 0.98);
+  color: var(--text-main);
   text-decoration: none;
   font-size: 0.67rem;
   font-weight: 700;
@@ -299,7 +298,7 @@
 }
 
 .dashboard-activity-open-muted {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -378,12 +377,12 @@
   border-radius: 18px;
   border: 1px solid rgba(34, 211, 238, 0.16);
   background:
-    linear-gradient(180deg, rgba(8, 145, 178, 0.12), rgba(15, 23, 42, 0.72)),
+    linear-gradient(180deg, rgba(8, 145, 178, 0.12), var(--surface)),
     radial-gradient(circle at top right, rgba(34, 211, 238, 0.12), transparent 40%);
 }
 
 .welcome-demo-code-kicker {
-  color: rgba(125, 211, 252, 0.88);
+  color: var(--accent);
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.15em;
@@ -392,7 +391,7 @@
 
 .welcome-demo-code-copy {
   margin-top: 0.22rem;
-  color: rgba(229, 231, 235, 0.76);
+  color: var(--text-muted);
   font-size: 0.78rem;
   line-height: 1.5;
 }
@@ -406,7 +405,7 @@
   border-radius: 999px;
   border: 1px solid rgba(34, 211, 238, 0.2);
   background: rgba(34, 211, 238, 0.08);
-  color: rgba(236, 254, 255, 0.96);
+  color: #ffffff;
   font-size: 0.76rem;
   font-weight: 800;
   text-decoration: none;
@@ -437,7 +436,7 @@
 }
 
 .welcome-lead-kicker {
-  color: rgba(125, 211, 252, 0.84);
+  color: var(--accent);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.18em;
@@ -446,7 +445,7 @@
 
 .welcome-lead {
   margin: 0;
-  color: rgba(237, 242, 255, 0.84);
+  color: var(--text-muted);
   font-size: 1.02rem;
   line-height: 1.58;
   font-weight: 600;
@@ -457,7 +456,7 @@
 
 .welcome-supporting-copy {
   margin: 0;
-  color: rgba(191, 219, 254, 0.72);
+  color: var(--accent);
   font-size: 0.79rem;
   line-height: 1.72;
   max-width: 42rem;
@@ -470,13 +469,12 @@
   max-width: 46rem;
   padding: 1.15rem 1.2rem 1.15rem 1.45rem;
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
   background:
-    linear-gradient(180deg, rgba(13, 17, 29, 0.82), rgba(8, 11, 20, 0.68)),
-    radial-gradient(circle at top left, rgba(56, 189, 248, 0.09), transparent 38%);
+    var(--surface);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 34px rgba(0, 0, 0, 0.14);
+    0 18px 34px rgba(30, 42, 70, 0.07);
 }
 
 .welcome-lead-block::before {
@@ -507,14 +505,14 @@
 }
 
 .welcome-summary-title {
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--text-main);
   font-size: 0.9rem;
   font-weight: 700;
   line-height: 1.35;
 }
 
 .welcome-summary-copy {
-  color: rgba(229, 231, 235, 0.7);
+  color: var(--text-muted);
   font-size: 0.76rem;
   line-height: 1.65;
 }
@@ -613,20 +611,20 @@
   gap: 0.35rem;
   padding: 0.95rem 1rem;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+    linear-gradient(180deg, rgba(45, 58, 85, 0.025), rgba(45, 58, 85, 0.025)),
     radial-gradient(circle at top right, rgba(34, 211, 238, 0.06), transparent 42%);
 }
 
 .welcome-trust-heading {
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--text-main);
   font-size: 0.82rem;
   font-weight: 700;
 }
 
 .welcome-trust-copy {
-  color: rgba(229, 231, 235, 0.7);
+  color: var(--text-muted);
   font-size: 0.76rem;
   line-height: 1.7;
 }

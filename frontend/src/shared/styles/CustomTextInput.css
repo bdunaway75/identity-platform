@@ -6,7 +6,7 @@
 }
 
 .text-input-label {
-    color: white;
+    color: var(--text-main);
     padding-left: 6px;
 }
 
@@ -14,9 +14,9 @@
     width: 100%;
     padding: 11px 12px;
     border-radius: 12px !important;
-    border: 1px solid rgba(255,255,255,0.10) !important;
-    background: rgba(0,0,0,0.25);
-    color: rgba(255,255,255,0.92);
+    border: 1px solid var(--border-subtle) !important;
+    background: var(--surface-muted);
+    color: var(--text-main);
     outline: none;
 }
 
@@ -44,7 +44,7 @@
     padding: 11px 12px;
     border-top-left-radius: 12px !important;
     border-bottom-left-radius: 12px !important;
-    border: 1px solid rgba(255,255,255,0.10) !important;
+    border: 1px solid var(--border-subtle) !important;
     background: rgba(124,124,124,0.3);
     outline: none;
     font-weight: bolder;
@@ -64,12 +64,12 @@
     opacity: 0.72;
     border-color: rgba(250, 204, 21, 0.18) !important;
     background:
-        linear-gradient(180deg, rgba(71, 50, 6, 0.34), rgba(38, 28, 8, 0.2)),
-        rgba(255, 255, 255, 0.02) !important;
+        linear-gradient(180deg, rgba(71, 50, 6, 0.34), var(--surface-muted)),
+        rgba(45, 58, 85, 0.025) !important;
 }
 
 .text-input-error {
-    color: #fca5a5;
+    color: #b4233a;
     font-size: 11px;
     padding-left: 6px;
 }

@@ -24,7 +24,6 @@ import NonAuthPageLayout from "./layout/NonAuthPageLayout.jsx";
 import {SubscriptionProvider, useSubscription} from "../features/subscriptions/context/SubscriptionContext";
 import { userManager } from "../features/auth/services/oidc";
 import {registerAuthSessionHandlers} from "../features/auth/services/session";
-import "bootstrap/dist/css/bootstrap.min.css";
 import NavBarProvider from "./context/NavBarContext.jsx";
 import Welcome from "../features/home/pages/Welcome.jsx";
 import Spinner from "react-bootstrap/Spinner";

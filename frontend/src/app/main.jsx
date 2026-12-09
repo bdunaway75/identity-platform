@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import {BrowserRouter} from "react-router-dom";
 import {MantineProvider} from "@mantine/core";
+import "bootstrap/dist/css/bootstrap.min.css";
 import "@mantine/core/styles.css";
 import "../index.css";
 import "../theme.css";
@@ -91,7 +92,7 @@ function ViewportObserver() {
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(
-    <MantineProvider>
+    <MantineProvider forceColorScheme="light" theme={{ primaryColor: "indigo", fontFamily: "Inter, system-ui, sans-serif" }}>
         <BrowserRouter>
             <ViewportObserver/>
             <App/>
