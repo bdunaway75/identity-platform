@@ -2,6 +2,9 @@ package io.github.blakedunaway.authserver.business.service
 
 import io.github.blakedunaway.authserver.TestSpec
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel
+import io.github.blakedunaway.authserver.business.model.user.PlatformUser
+import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier
+import jakarta.validation.ValidationException
 import io.github.blakedunaway.authserver.config.redis.RedisStore
 import org.spockframework.spring.SpringBean
 import org.springframework.beans.factory.annotation.Autowired
@@ -23,6 +26,39 @@ class RegisteredClientServiceSpec extends TestSpec {
 
     @SpringBean
     RedisStore redisStore = Mock()
+
+    @DirtiesContext
+    def "updating a client at the tier limit replaces it instead of counting it twice"() {
+        given:
+        def existing = service.saveRegisteredClient(minimalRegisteredClient("existing-client"))
+        def owner = PlatformUser.from("owner@example.com")
+                                .passwordHash('$argon2id$test-hash')
+                                .tier(PlatformUserTier.builder()
+                                                      .allowedNumberOfRegisteredClients(1)
+                                                      .allowedNumberOfGlobalScopes(1)
+                                                      .allowedNumberOfGlobalAuthorities(0)
+                                                      .build())
+                                .build()
+        def request = RegisteredClientModel.builder()
+                                           .clientName("renamed-client")
+                                           .scopes(Set.of("read"))
+                                           .build()
+
+        when:
+        def preview = service.previewUpdatedRegisteredClient(existing, request)
+        def clients = owner.replaceRegisteredClientAndValidateTier(Set.of(existing), preview)
+
+        then:
+        preview.id == existing.id
+        clients.size() == 1
+        clients.first().clientName == "renamed-client"
+
+        when: "another client would exceed the same tier's allowance"
+        owner.validateTierCompliance(Set.of(preview, minimalRegisteredClient("another-client")))
+
+        then:
+        thrown(ValidationException)
+    }
 
     private static RegisteredClientModel minimalRegisteredClient(final String clientName) {
         return RegisteredClientModel.builder()

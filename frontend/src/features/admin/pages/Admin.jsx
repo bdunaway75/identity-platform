@@ -72,19 +72,16 @@ export default function Admin() {
   }
 
   return (
-    <div className="clients-page admin-page">
+    <div className="clients-page admin-page sunset-page">
       <div className="client-shell">
-        <div className="client-header">
-          <div className="client-header-copy">
-            <div className="client-title">Admin Dashboard</div>
-            <div className="client-subtitle">
-              An overview of all admin related data.
-            </div>
-          </div>
-        </div>
+        <header className="sunset-heading sunset-surface">
+          <div className="client-card-kicker">Administration</div>
+          <h1>Admin dashboard</h1>
+          <p>Manage subscription tiers and keep an eye on demo access.</p>
+        </header>
 
         <div className="dashboard-layout admin-demo-layout">
-          <section className="client-card admin-demo-card">
+          <section className="client-card admin-demo-card sunset-surface">
             <div className="client-card-header">
               <div className="client-card-kicker">Demo access code usage</div>
             </div>
@@ -127,7 +124,7 @@ export default function Admin() {
             </div>
           </section>
 
-          <section className="client-card admin-demo-card">
+          <section className="client-card admin-demo-card sunset-surface">
             <div className="client-card-header">
               <div className="client-card-kicker">Usage statistics</div>
             </div>

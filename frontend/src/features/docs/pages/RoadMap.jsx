@@ -46,6 +46,7 @@ function summarizeBody(body) {
 
 export default function RoadMap() {
   const [issues, setIssues] = useState([]);
+  const [page, setPage] = useState(1);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
 
@@ -117,103 +118,110 @@ export default function RoadMap() {
     [issues]
   );
 
+  const pageSize = 6;
+  const pageCount = Math.ceil(renderedIssues.length / pageSize);
+  const visibleIssues = renderedIssues.slice((page - 1) * pageSize, page * pageSize);
+
+  function changePage(nextPage) {
+    setPage(nextPage);
+    const heading = document.getElementById("roadmap-list-title");
+    heading.scrollIntoView({ block: "start", behavior: "instant" });
+    heading.focus({ preventScroll: true });
+  }
+
   return (
-    <div className="roadmap-page">
-      <section className="roadmap-hero">
-        <div className="roadmap-repo-line">
-          <span className="roadmap-repo-owner">bdunaway75</span>
-          <span className="roadmap-repo-separator">/</span>
-          <span className="roadmap-repo-name">identity-platform</span>
-        </div>
-        <div className="roadmap-hero-main">
+    <div className="roadmap-page sunset-page">
+      <header className="roadmap-hero sunset-surface">
+        <div className="roadmap-kicker">Road map</div>
+        <h1>What's next for Identity Platform</h1>
+        <p>Follow the improvements taking shape, from everyday usability to stronger identity tools.</p>
+        <a
+          href="https://github.com/bdunaway75/identity-platform/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement"
+          target="_blank"
+          rel="noreferrer"
+          className="roadmap-github-link"
+        >
+          Explore on GitHub <span aria-hidden="true">&#8599;</span>
+        </a>
+      </header>
+
+      <section className="roadmap-work sunset-surface" aria-labelledby="roadmap-list-title" aria-busy={status === "loading"}>
+        <div className="roadmap-list-toolbar">
           <div>
-            <div className="docs-kicker">Road Map</div>
-            <h1>The roads being paved to better support security and feasibility.</h1>
-            <p>
-              Open GitHub issues that represent upcoming Identity Platform work.
-            </p>
+            <div className="roadmap-kicker">Upcoming improvements</div>
+            <h2 id="roadmap-list-title" tabIndex={-1}>Planned work</h2>
           </div>
-          <a
-            href="https://github.com/bdunaway75/identity-platform/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement"
-            target="_blank"
-            rel="noreferrer"
-            className="roadmap-github-link"
-          >
-            View issues
-          </a>
+          {status === "ready" && renderedIssues.length > 0 ? (
+            <span className="roadmap-list-count">
+              {renderedIssues.length} open {renderedIssues.length === 1 ? "enhancement" : "enhancements"}
+              <span>Recently updated first</span>
+            </span>
+          ) : null}
         </div>
-      </section>
 
-      {status === "loading" ? (
-        <section className="roadmap-state-card">
-          <div className="roadmap-state-title">Loading planned work...</div>
-          <div className="roadmap-state-copy">
-            Pulling the latest enhancement issues from GitHub.
+        {status === "loading" ? (
+          <div className="roadmap-state" role="status">
+            <h3>Loading planned work...</h3>
+            <p>Getting the latest enhancements from GitHub.</p>
           </div>
-        </section>
-      ) : null}
+        ) : null}
 
-      {status === "error" ? (
-        <section className="roadmap-state-card roadmap-state-card-error">
-          <div className="roadmap-state-title">Unable to load the road map</div>
-          <div className="roadmap-state-copy">{error}</div>
-        </section>
-      ) : null}
+        {status === "error" ? (
+          <div className="roadmap-state roadmap-state-error" role="alert">
+            <h3>The road map is temporarily unavailable</h3>
+            <p>{error} You can still explore the issues on GitHub above.</p>
+          </div>
+        ) : null}
 
-      {status === "ready" ? (
-        renderedIssues.length > 0 ? (
-          <section className="roadmap-issue-list" aria-label="Upcoming enhancements">
-            <div className="roadmap-list-toolbar">
-              <div className="roadmap-open-count">
-                <span className="roadmap-open-dot" aria-hidden="true" />
-                {renderedIssues.length} open enhancements
-              </div>
-              <div className="roadmap-list-filter">Sort: Recently updated</div>
-            </div>
-            {renderedIssues.map((issue) => (
-              <article className="roadmap-issue-row" key={issue.id}>
-                <div className="roadmap-issue-icon" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" focusable="false">
-                    <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.25a5.25 5.25 0 1 1 0 10.5 5.25 5.25 0 0 1 0-10.5Z" />
-                    <path d="M8 5.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V6A.75.75 0 0 1 8 5.25Zm0 5.5a.8.8 0 1 0 0-1.6.8.8 0 0 0 0 1.6Z" />
-                  </svg>
-                </div>
-                <div className="roadmap-issue-content">
-                  <div className="roadmap-issue-title-line">
-                    <a href={issue.url} target="_blank" rel="noreferrer" className="roadmap-issue-title">
-                      {issue.title}
-                    </a>
-                    <div className="roadmap-labels" aria-label="Issue labels">
-                      {issue.labels.map((label) => (
-                        <span
-                          className="roadmap-label"
-                          key={label.id}
-                          style={{ "--roadmap-label-color": label.color }}
-                        >
-                          {label.name}
-                        </span>
-                      ))}
+        {status === "ready" ? (
+          renderedIssues.length > 0 ? (
+            <>
+              <div className="roadmap-issue-list">
+                {visibleIssues.map((issue) => (
+                  <article className="roadmap-issue-row" key={issue.id}>
+                    <span className="roadmap-issue-number">#{issue.number}</span>
+                    <div className="roadmap-issue-content">
+                      <h3>
+                        <a href={issue.url} target="_blank" rel="noreferrer" className="roadmap-issue-title">
+                          {issue.title} <span aria-hidden="true">&#8599;</span>
+                        </a>
+                      </h3>
+                      <p>{issue.summary}</p>
+                      <div className="roadmap-issue-details">
+                        <div className="roadmap-labels" aria-label="Issue labels">
+                          {issue.labels.map((label) => (
+                            <span className="roadmap-label" key={label.id} style={{ "--roadmap-label-color": label.color }}>
+                              {label.name}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="roadmap-issue-meta">
+                          {issue.updatedAt ? <span>Updated {issue.updatedAt}</span> : null}
+                          {issue.comments > 0 ? (
+                            <span>{issue.comments} {issue.comments === 1 ? "comment" : "comments"}</span>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <p>{issue.summary}</p>
-                  <div className="roadmap-issue-meta">
-                    #{issue.number} opened in bdunaway75/identity-platform · Updated {issue.updatedAt}
-                    {issue.comments > 0 ? ` · ${issue.comments} comments` : ""}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </section>
-        ) : (
-          <section className="roadmap-state-card">
-            <div className="roadmap-state-title">No upcoming enhancements are labeled yet</div>
-            <div className="roadmap-state-copy">
-              Add open GitHub issues with the <code>enhancement</code> label and they will show up
-              here.
+                  </article>
+                ))}
+              </div>
+              {pageCount > 1 ? (
+                <nav className="roadmap-pagination" aria-label="Road map pages">
+                  <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button>
+                  <span role="status">Page {page} of {pageCount}</span>
+                  <button type="button" disabled={page === pageCount} onClick={() => changePage(page + 1)}>Next</button>
+                </nav>
+              ) : null}
+            </>
+          ) : (
+            <div className="roadmap-state" role="status">
+              <h3>You're all caught up</h3>
+              <p>There are no open enhancements to show right now. Check back for new plans.</p>
             </div>
-          </section>
-        )
-      ) : null}
+          )
+        ) : null}
+      </section>
     </div>
   );
 }

@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
-import { Checkbox, MultiSelect, TagsInput, Tooltip } from "@mantine/core";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import Button from "../../../shared/components/Button";
-import TextInput from "../../../shared/components/TextInput";
+import ClientCreationFlow from "../components/ClientCreationFlow";
 import { createRegisteredClient } from "../types/RegisteredClientDto";
 import type {
   RegisteredClientClientSettings,
@@ -19,13 +16,6 @@ import type {
   RegisteredClientTokenSettingFieldName,
   RegisteredClientValidationErrors,
 } from "../types/RegisteredClientForm";
-import {
-  clientSettingsFields,
-  registeredClientFieldInfo,
-  tokenSettingsFields,
-} from "../constants/RegisteredClientFields";
-import { ClientAuthenticationMethods } from "../constants/ClientAuthenticationMethods";
-import { AuthorizationGrants } from "../constants/AuthorizationGrantTypes";
 import { ClientValidationMessages } from "../constants/ClientValidationMessages";
 import { createClient, updateClient } from "../services/clients";
 import { fetchRegisteredClient } from "../services/platform";
@@ -35,15 +25,6 @@ import "../styles/Clients.css";
 const REQUIRED_REDIRECT_GRANTS = new Set(["authorization_code"]);
 const ALLOWED_URL_PROTOCOLS = new Set(["http:", "https:"]);
 const URL_LIKE_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
-const CLIENT_SELECT_CLASSNAMES = {
-  input: "client-select-input",
-  section: "client-select-section",
-  dropdown: "client-select-dropdown",
-  option: "client-select-option",
-  pill: "client-select-pill",
-  pillsList: "client-select-pills-list",
-  inputField: "client-select-input-field",
-};
 const SPRING_CLIENT_SETTINGS_KEYS = {
   requireProofKey: "settings.client.require-proof-key",
   requireAuthorizationConsent: "settings.client.require-authorization-consent",
@@ -54,36 +35,6 @@ type CreateClientLocationState = {
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function InfoLabel({ label, info }: { label: string; info: string }) {
-  return (
-    <span className="client-label-with-info">
-      <span>{label}</span>
-      <Tooltip
-        label={info}
-        multiline
-        w={320}
-        position="top-start"
-        openDelay={90}
-        events={{ hover: true, focus: true, touch: true }}
-        offset={10}
-        transitionProps={{ transition: "fade", duration: 120 }}
-        classNames={{
-          tooltip: "client-info-tooltip",
-          arrow: "client-info-tooltip-arrow",
-        }}
-      >
-        <button
-          type="button"
-          className="client-label-info-trigger"
-          aria-label={`More info about ${label}`}
-        >
-          <span className="client-label-info-glyph" aria-hidden="true">i</span>
-        </button>
-      </Tooltip>
-    </span>
-  );
 }
 
 function normalizeOrigin(originInput: string): string {
@@ -238,15 +189,6 @@ function sanitizeRoleValues(values: string[] | null | undefined): string[] {
   });
 }
 
-function trimToLimit(
-  values: string[],
-  maxItems: number,
-  sanitizer: (values: string[] | null | undefined) => string[] = sanitizeTagValues
-): string[] {
-  const normalizedValues = sanitizer(values);
-  return Number.isFinite(maxItems) ? normalizedValues.slice(0, Math.max(0, maxItems)) : normalizedValues;
-}
-
 function normalizeArray<T>(value: T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [];
 }
@@ -375,13 +317,6 @@ function deserializeRegisteredClientToForm(
   };
 }
 
-function buildSelectOptions(options: Record<string, { value: string; label: string }>) {
-  return Object.values(options).map((option) => ({
-    value: option.value,
-    label: option.label,
-  }));
-}
-
 function buildPayload(client: RegisteredClientDto): RegisteredClientApiPayload {
   const normalizedOrigin = normalizeOrigin(client.clientOrigin);
   const redirectUris = sanitizeTagValues(client.redirectUris).map((value) => buildUri(normalizedOrigin, value));
@@ -441,6 +376,10 @@ function validateClient(
     errors.scopes = ClientValidationMessages.scopesRequired;
   }
 
+  if (payload.scopes.some((scope) => !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(scope))) {
+    errors.scopes = "Use scope names without spaces, quotation marks, or backslashes, such as reports:read.";
+  }
+
   if (payload.authorizationGrantTypes.some((grant) => REQUIRED_REDIRECT_GRANTS.has(grant)) && payload.redirectUris.length === 0) {
     errors.redirectUris = ClientValidationMessages.redirectRequired;
   }
@@ -464,14 +403,20 @@ function validateClient(
     errors.clientAuthenticationMethods = ClientValidationMessages.clientCredentialsNone;
   }
 
-  if (payload.clientAuthenticationMethods.includes("none") && !payload.clientSettings.requireProofKey) {
+  if (payload.clientAuthenticationMethods.includes("none") && payload.authorizationGrantTypes.includes("authorization_code") && !payload.clientSettings.requireProofKey) {
     errors.requireProofKey = ClientValidationMessages.publicClientPkce;
+  }
+
+  if (payload.clientSettings.requireProofKey && !payload.authorizationGrantTypes.includes("authorization_code")) {
+    errors.requireProofKey = "PKCE is only used with Authorization Code. Turn it off for the selected grant types.";
+  } else if (payload.clientSettings.requireProofKey && payload.authorizationGrantTypes.includes("client_credentials")) {
+    errors.requireProofKey = "Turn off PKCE when Client Credentials is enabled.";
   }
 
   for (const [name, value] of Object.entries(payload.tokenSettings) as Array<
     [keyof RegisteredClientApiPayload["tokenSettings"], RegisteredClientApiPayload["tokenSettings"][keyof RegisteredClientApiPayload["tokenSettings"]]]
   >) {
-    if (typeof value === "number" && (!Number.isFinite(value) || value < 1)) {
+    if (typeof value === "number" && (!Number.isInteger(value) || value < 1)) {
       errors[name] = ClientValidationMessages.positiveWholeNumber;
     }
   }
@@ -495,46 +440,30 @@ export default function CreateClient() {
   }, [locationState, registeredClientId]);
   const [client, setClient] = useState<RegisteredClientDto>(createRegisteredClient);
   const [initialClient, setInitialClient] = useState<RegisteredClientDto>(createRegisteredClient);
-  const [errors, setErrors] = useState<RegisteredClientValidationErrors>({});
   const [isLoadingClient, setIsLoadingClient] = useState(isEditMode);
   const [loadError, setLoadError] = useState("");
-  const [isReady, setIsReady] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submissionInFlight = useRef(false);
   const [submitError, setSubmitError] = useState("");
   const { limits, usage } = useSubscription();
-  const requiresRedirectUris = client.authorizationGrantTypes.some((grant) => REQUIRED_REDIRECT_GRANTS.has(grant));
-  const authMethodOptions = buildSelectOptions(ClientAuthenticationMethods);
-  const grantTypeOptions = buildSelectOptions(AuthorizationGrants);
   const baselineScopeCount = initialClient.scopes.length;
   const baselineAuthorityCount = initialClient.authorities.length;
   const baselineRoleCount = initialClient.roles.length;
   const otherScopeUsage = Math.max(0, Number(usage.globalScopes || 0) - baselineScopeCount);
   const scopeLimit = Number(limits.globalScopes || 0);
   const maxCurrentScopeCount = scopeLimit > 0 ? Math.max(0, scopeLimit - otherScopeUsage) : Number.POSITIVE_INFINITY;
-  const currentScopeTotal = otherScopeUsage + client.scopes.length;
   const otherAccessUsage = Math.max(
     0,
     Number(usage.globalAuthorities || 0) + Number(usage.roles || 0) - baselineAuthorityCount - baselineRoleCount
   );
   const accessLimit = Number(limits.globalAuthorities || 0);
   const maxCurrentAccessCount = accessLimit > 0 ? Math.max(0, accessLimit - otherAccessUsage) : Number.POSITIVE_INFINITY;
-  const currentAccessTotal = otherAccessUsage + client.authorities.length + client.roles.length;
   const maxAuthorityCount = Number.isFinite(maxCurrentAccessCount)
     ? Math.max(0, maxCurrentAccessCount - client.roles.length)
     : Number.POSITIVE_INFINITY;
   const maxRoleCount = Number.isFinite(maxCurrentAccessCount)
     ? Math.max(0, maxCurrentAccessCount - client.authorities.length)
     : Number.POSITIVE_INFINITY;
-  const hasRegisteredClientCapacity =
-    isEditMode || Number(limits.registeredClients || 0) > Number(usage.registeredClients || 0);
-  const createFormLockedByTier = !isEditMode && !hasRegisteredClientCapacity;
-  const noScopeSlotsRemaining = Number.isFinite(maxCurrentScopeCount) && maxCurrentScopeCount === 0;
-  const noAccessSlotsRemaining = Number.isFinite(maxCurrentAccessCount) && maxCurrentAccessCount === 0;
-  const scopeLimitReached = Number.isFinite(maxCurrentScopeCount) && currentScopeTotal >= maxCurrentScopeCount;
-  const accessLimitReached = Number.isFinite(maxCurrentAccessCount) && currentAccessTotal >= maxCurrentAccessCount;
-  const scopeFieldDisabled = createFormLockedByTier || (noScopeSlotsRemaining && client.scopes.length === 0);
-  const authorityFieldDisabled = createFormLockedByTier || (noAccessSlotsRemaining && client.authorities.length === 0);
-  const roleFieldDisabled = createFormLockedByTier || (noAccessSlotsRemaining && client.roles.length === 0);
 
   useEffect(() => {
     let isMounted = true;
@@ -587,7 +516,6 @@ export default function CreateClient() {
     fieldName: K,
     value: RegisteredClientBaseFields[K]
   ) {
-    setIsReady(false);
     setSubmitError("");
     setClient((prev) => ({
       ...prev,
@@ -599,7 +527,6 @@ export default function CreateClient() {
     fieldName: K,
     value: RegisteredClientTokenSettings[K]
   ) {
-    setIsReady(false);
     setSubmitError("");
     setClient((prev) => ({
       ...prev,
@@ -614,7 +541,6 @@ export default function CreateClient() {
     fieldName: K,
     value: RegisteredClientClientSettings[K]
   ) {
-    setIsReady(false);
     setSubmitError("");
     setClient((prev) => ({
       ...prev,
@@ -625,23 +551,17 @@ export default function CreateClient() {
     }));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleSubmit() {
+    if (submissionInFlight.current) return;
 
     const result = validateClient(client);
-    setErrors(result.errors);
     setSubmitError("");
 
     if (Object.keys(result.errors).length > 0) {
-      setIsReady(false);
       return;
     }
 
-    if (!isReady) {
-      setIsReady(true);
-      return;
-    }
-
+    submissionInFlight.current = true;
     setIsSubmitting(true);
     const action = isEditMode
       ? updateClient(registeredClientId, result.payload)
@@ -687,19 +607,12 @@ export default function CreateClient() {
         });
       })
       .catch((error: unknown) => {
-        setIsReady(false);
         setSubmitError(getErrorMessage(error, `Unable to ${isEditMode ? "update" : "create"} client.`));
       })
       .finally(() => {
+        submissionInFlight.current = false;
         setIsSubmitting(false);
       });
-  }
-
-  function handleReset() {
-    setClient(isEditMode ? initialClient : createRegisteredClient());
-    setErrors({});
-    setIsReady(false);
-    setSubmitError("");
   }
 
   if (isLoadingClient) {
@@ -715,281 +628,25 @@ export default function CreateClient() {
   }
 
   return (
-    <form className="clients-form-layout" onSubmit={handleSubmit}>
-      {createFormLockedByTier ? (
-        <div className="client-submit-message client-submit-message-warning">
-          Your current tier has no remaining registered client slots, so new client creation is locked until the plan is upgraded or a client is removed.
-        </div>
-      ) : null}
-
-      <div className="clients-workspace">
-            <section className="client-card client-card-primary">
-              <div className="client-card-header">
-                <div>
-                  <div className="client-card-kicker">{isEditMode ? "Edit" : "Register"}</div>
-                  <div className="client-card-title">
-                    {isEditMode ? "Update registered client" : "Create a new client"}
-                  </div>
-                </div>
-                <div className="client-card-caption">
-                  {isEditMode
-                    ? "Update sign-in settings, callback URLs, and client access with the current values already loaded."
-                    : "Name the app, choose its sign-in method, and set its URLs and permissions."}
-                </div>
-              </div>
-              <div className="client-card-contents">
-                <TextInput
-                  placeholder="e.g. frontend-spa"
-                  label={<InfoLabel label="Client Name" info={registeredClientFieldInfo.clientName} />}
-                  value={client.clientName}
-                  error={errors.clientName}
-                  disabled={createFormLockedByTier}
-                  onChange={(value) => updateField("clientName", value)}
-                />
-
-                <TextInput
-                  placeholder="e.g. https://app.example.com or http://localhost:5173"
-                  label={<InfoLabel label="Client Origin" info={registeredClientFieldInfo.clientOrigin} />}
-                  value={client.clientOrigin}
-                  error={errors.clientOrigin}
-                  disabled={createFormLockedByTier}
-                  onChange={(value) => updateField("clientOrigin", value)}
-                />
-
-                <div className="client-field-stack">
-                  <MultiSelect
-                    placeholder="Choose auth methods"
-                    data={authMethodOptions}
-                    label={
-                      <InfoLabel
-                        label="Client Authentication Methods"
-                        info={registeredClientFieldInfo.clientAuthenticationMethods}
-                      />
-                    }
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearable
-                    searchable
-                    disabled={isEditMode || createFormLockedByTier}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.clientAuthenticationMethods}
-                    error={errors.clientAuthenticationMethods}
-                    onChange={(values) => updateField("clientAuthenticationMethods", values)}
-                  />
-                  {isEditMode ? (
-                    <div className="client-field-inline-note client-field-inline-note-warning">
-                      Updating client authentication methods is not currently supported.
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="client-field-stack">
-                  <MultiSelect
-                    placeholder="Choose grant types"
-                    data={grantTypeOptions}
-                    label={
-                      <InfoLabel
-                        label="Authorization Grant Types"
-                        info={registeredClientFieldInfo.authorizationGrantTypes}
-                      />
-                    }
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearable
-                    searchable
-                    disabled={isEditMode || createFormLockedByTier}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.authorizationGrantTypes}
-                    error={errors.authorizationGrantTypes}
-                    onChange={(values) => updateField("authorizationGrantTypes", values)}
-                  />
-                  {isEditMode ? (
-                    <div className="client-field-inline-note client-field-inline-note-warning">
-                      Updating authorization grant types is not currently supported.
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="client-field-full">
-                  <TagsInput
-                    placeholder="e.g. CLIENTS_PAID, USERS_MANAGE"
-                    label={<InfoLabel label="Authorities" info={registeredClientFieldInfo.authorities} />}
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.authorities}
-                    disabled={authorityFieldDisabled}
-                    onChange={(values) => updateField("authorities", trimToLimit(values, maxAuthorityCount))}
-                  />
-                  <div className="client-field-help">
-                    Add authority names like CLIENTS_PAID or USERS_MANAGE.
-                  </div>
-                  {!createFormLockedByTier && accessLimitReached ? (
-                    <div className="client-field-inline-note client-field-inline-note-warning">
-                      No remaining access slots in your current tier. Roles and authorities share this allowance.
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="client-field-full">
-                  <TagsInput
-                    placeholder="e.g. PLATFORM_USER, CLIENT_ADMIN"
-                    label={<InfoLabel label="Roles" info={registeredClientFieldInfo.roles} />}
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.roles}
-                    disabled={roleFieldDisabled}
-                    onChange={(values) => updateField("roles", trimToLimit(values, maxRoleCount, sanitizeRoleValues))}
-                  />
-                  <div className="client-field-help">
-                    Roles are stored with a <code>ROLE_</code> prefix.
-                  </div>
-                  {!createFormLockedByTier && accessLimitReached ? (
-                    <div className="client-field-inline-note client-field-inline-note-warning">
-                      You have reached the maximum number of role/authority entries your tier allows. Remove one to add another.
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="client-field-full">
-                  <TagsInput
-                    placeholder="e.g. users:write, users:read"
-                    label={<InfoLabel label="Registered Client Allowed Scopes" info={registeredClientFieldInfo.scopes} />}
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.scopes}
-                    error={errors.scopes}
-                    disabled={scopeFieldDisabled}
-                    onChange={(values) => updateField("scopes", trimToLimit(values, maxCurrentScopeCount))}
-                  />
-                  <div className="client-field-help">
-                    Add the permissions this app should be allowed to ask for.
-                  </div>
-                  {!createFormLockedByTier && scopeLimitReached ? (
-                    <div className="client-field-inline-note client-field-inline-note-warning">
-                      You have reached the maximum number of scopes your tier allows. Remove one to add another.
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="client-field-full">
-                  <TagsInput
-                    placeholder="e.g. /callback"
-                    label={<InfoLabel label="Redirect URIs" info={registeredClientFieldInfo.redirectUris} />}
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.redirectUris}
-                    error={errors.redirectUris}
-                    disabled={createFormLockedByTier}
-                    onChange={(values) => updateField("redirectUris", sanitizeTagValues(values))}
-                  />
-                  <div className="client-field-help">
-                    Add full URLs or paths like /callback. Paths will be combined with the base URL.
-                  </div>
-                </div>
-
-                <div className="client-field-full">
-                  <TagsInput
-                    placeholder="e.g. /logout-callback"
-                    label={<InfoLabel label="Post Logout Redirect URIs" info={registeredClientFieldInfo.postLogoutRedirectUris} />}
-                    classNames={CLIENT_SELECT_CLASSNAMES}
-                    clearButtonProps={{ className: "client-select-clear" }}
-                    value={client.postLogoutRedirectUris}
-                    error={errors.postLogoutRedirectUris}
-                    disabled={createFormLockedByTier}
-                    onChange={(values) => updateField("postLogoutRedirectUris", sanitizeTagValues(values))}
-                  />
-                  <div className="client-field-help">
-                    Optional. Add full URLs or paths for where people should land after signing out.
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <div className="clients-sidebar">
-              <section className="client-card client-card-secondary">
-                <div className="client-card-header">
-                  <div>
-                    <div className="client-card-kicker">Security</div>
-                    <div className="client-card-title">Sign-in and session settings</div>
-                  </div>
-                  <div className="client-card-caption">
-                    Choose sign-in rules and token lifetimes.
-                  </div>
-                </div>
-                <div className="client-card-contents">
-                  {clientSettingsFields.map((setting) => (
-                    <label
-                      className={`client-checkbox${createFormLockedByTier ? " is-disabled" : ""}`}
-                      key={setting.name}
-                    >
-                      <Checkbox
-                      checked={client.clientSettings[setting.name]}
-                        disabled={createFormLockedByTier}
-                        onChange={(event) => updateClientSetting(setting.name, event.currentTarget.checked)}
-                      />
-                      <div>
-                        <div className="client-checkbox-label">
-                          <InfoLabel label={setting.label} info={registeredClientFieldInfo[setting.name]} />
-                        </div>
-                        <div className="client-checkbox-description">{setting.description}</div>
-                        {errors[setting.name] ? <div className="client-checkbox-error">{errors[setting.name]}</div> : null}
-                      </div>
-                    </label>
-                  ))}
-
-                  {tokenSettingsFields.map((field) => (
-                    <TextInput
-                      key={field.name}
-                      placeholder={field.placeholder}
-                      label={<InfoLabel label={field.label} info={registeredClientFieldInfo[field.name]} />}
-                      type="number"
-                      inputMode="numeric"
-                      min={field.min}
-                      step="1"
-                      value={client.tokenSettings[field.name]}
-                      error={errors[field.name]}
-                      disabled={createFormLockedByTier}
-                      onChange={(value) => updateTokenSetting(field.name, value)}
-                    />
-                  ))}
-
-                  <label className={`client-checkbox${createFormLockedByTier ? " is-disabled" : ""}`}>
-                    <Checkbox
-                      checked={client.tokenSettings.reuseRefreshTokens}
-                      disabled={createFormLockedByTier}
-                      onChange={(event) => updateTokenSetting("reuseRefreshTokens", event.currentTarget.checked)}
-                    />
-                    <div>
-                      <div className="client-checkbox-label">
-                        <InfoLabel label="Reuse refresh tokens" info={registeredClientFieldInfo.reuseRefreshTokens} />
-                      </div>
-                      <div className="client-checkbox-description">
-                        Turn this off if you want refresh tokens to rotate after each use.
-                      </div>
-                    </div>
-                  </label>
-
-                  {requiresRedirectUris ? (
-                    <div className="client-note">
-                      A callback URL is required right now because this app uses the authorization code flow.
-                    </div>
-                  ) : null}
-                </div>
-              </section>
-            </div>
-      </div>
-
-      <div className="client-actions">
-        <Button type="button" variant="secondary" onClick={handleReset}>Reset</Button>
-        <Button type="submit" disabled={createFormLockedByTier}>
-          {isSubmitting
-            ? (isEditMode ? "Updating..." : "Sending...")
-            : isReady
-              ? (isEditMode ? "Save client" : "Submit client")
-              : "Check details"}
-        </Button>
-      </div>
-
-      {submitError ? <div className="client-submit-message">{submitError}</div> : null}
-
-    </form>
+    <ClientCreationFlow
+      key={registeredClientId || "new"}
+      isEditMode={isEditMode}
+      client={client}
+      reviewPayload={buildPayload(client)}
+      reviewBaseUrl={normalizeOrigin(client.clientOrigin)}
+      validationErrors={validateClient(client).errors}
+      isSubmitting={isSubmitting}
+      submitError={submitError}
+      onSubmit={handleSubmit}
+      onChange={updateField}
+      validateBaseUrl={validateOriginInput}
+      onClientSetting={updateClientSetting}
+      onTokenSetting={updateTokenSetting}
+      validateSecurity={(field) => validateClient(client).errors[field] ?? ""}
+      permissionLimits={{ scopes: maxCurrentScopeCount, roles: maxRoleCount, authorities: maxAuthorityCount }}
+      normalizePermissionValues={(field, values) => field === "roles" ? sanitizeRoleValues(values) : sanitizeTagValues(values)}
+      validatePermissions={(field, values) => validateClient({ ...client, [field]: values }).errors[field] ?? ""}
+      validateSignIn={(field, values) => validateClient(values ? { ...client, [field]: values } : client).errors[field] ?? ""}
+    />
   );
 }

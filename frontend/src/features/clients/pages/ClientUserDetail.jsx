@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MultiSelect } from "@mantine/core";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Modal from "react-bootstrap/Modal";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import Button from "../../../shared/components/Button";
 import TextInput from "../../../shared/components/TextInput";
 import {
@@ -32,7 +33,7 @@ const CLIENT_SELECT_CLASSNAMES = {
   section: "client-select-section",
   dropdown: "client-select-dropdown",
   option: "client-select-option",
-  pill: "client-select-pill",
+  pill: "client-select-pill client-permission-pill",
   pillsList: "client-select-pills-list",
   inputField: "client-select-input-field",
 };
@@ -93,6 +94,9 @@ export default function ClientUserDetail() {
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [permissionEditorOpen, setPermissionEditorOpen] = useState(false);
+  const [permissionField, setPermissionField] = useState("authorities");
+  const [permissionDraft, setPermissionDraft] = useState([]);
   const [isRefreshingTokens, setIsRefreshingTokens] = useState(false);
   const [formState, setFormState] = useState({
     email: "",
@@ -226,6 +230,12 @@ export default function ClientUserDetail() {
     }));
   };
 
+  const openPermissionEditor = (field) => {
+    setPermissionField(field);
+    setPermissionDraft([...formState[field]]);
+    setPermissionEditorOpen(true);
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     setSaveState("");
@@ -295,7 +305,7 @@ export default function ClientUserDetail() {
 
   if (isLoading) {
     return (
-      <div className="client-user-page">
+      <div className="client-user-page sunset-page">
         <div className="client-user-empty">Loading client user details...</div>
       </div>
     );
@@ -303,7 +313,7 @@ export default function ClientUserDetail() {
 
   if (error) {
     return (
-      <div className="client-user-page">
+      <div className="client-user-page sunset-page">
         <div className="client-user-empty">{error}</div>
       </div>
     );
@@ -311,15 +321,16 @@ export default function ClientUserDetail() {
 
   if (!clientUser) {
     return (
-      <div className="client-user-page">
+      <div className="client-user-page sunset-page">
         <div className="client-user-empty">That client user could not be found.</div>
       </div>
     );
   }
 
   return (
-    <div className="client-user-page">
-      <div className="client-user-header">
+    <div className="client-user-page sunset-page">
+      <div className="client-user-header sunset-surface">
+        <Link to="/clients" className="client-user-back">&larr; Back to registry</Link>
         <div className="client-user-hero">
           <div className="client-user-kicker">Client User</div>
           <div className="client-user-hero-main">
@@ -356,7 +367,7 @@ export default function ClientUserDetail() {
       </div>
 
       <div className="client-user-layout">
-        <section className="client-user-card">
+        <section className="client-user-card sunset-surface">
           <div className="client-user-card-header">
             <div>
               <div className="client-user-kicker">Edit</div>
@@ -370,57 +381,23 @@ export default function ClientUserDetail() {
               onChange={(value) => handleFieldChange("email", value)}
             />
 
-            <div className="client-user-authority-editor">
-              <div className="client-user-authority-header">
-                <div className="client-user-authority-title">Authorities</div>
-                <div className="client-user-authority-caption">
-                  Assign authorities from the registered client catalog.
+            {["authorities", "roles"].map((field) => (
+              <section className="client-user-authority-editor" key={field} aria-labelledby={`user-${field}-title`}>
+                <div className="client-user-permission-heading">
+                  <h3 className="client-user-authority-title" id={`user-${field}-title`}>
+                    {field === "authorities" ? "Authorities" : "Roles"}
+                  </h3>
+                  <button type="button" className="client-user-permission-edit" onClick={() => openPermissionEditor(field)} aria-label={`Edit ${field}`}>Edit</button>
                 </div>
-              </div>
-
-              {authorityOptions.length === 0 ? (
-                <div className="client-user-authority-empty">
-                  No authorities are defined for this registered client yet.
-                </div>
-              ) : (
-                <MultiSelect
-                  placeholder="Select authorities"
-                  data={authorityOptions}
-                  classNames={CLIENT_SELECT_CLASSNAMES}
-                  clearable
-                  searchable
-                  clearButtonProps={{ className: "client-select-clear" }}
-                  value={formState.authorities}
-                  onChange={(values) => handleFieldChange("authorities", sanitizeTagValues(values))}
-                />
-              )}
-            </div>
-
-            <div className="client-user-authority-editor">
-              <div className="client-user-authority-header">
-                <div className="client-user-authority-title">Roles</div>
-                <div className="client-user-authority-caption">
-                  Assign roles from the registered client catalog.
-                </div>
-              </div>
-
-              {roleOptions.length === 0 ? (
-                <div className="client-user-authority-empty">
-                  No roles are defined for this registered client yet.
-                </div>
-              ) : (
-                <MultiSelect
-                  placeholder="Select roles"
-                  data={roleOptions}
-                  classNames={CLIENT_SELECT_CLASSNAMES}
-                  clearable
-                  searchable
-                  clearButtonProps={{ className: "client-select-clear" }}
-                  value={formState.roles}
-                  onChange={(values) => handleFieldChange("roles", sanitizeRoleValues(values))}
-                />
-              )}
-            </div>
+                {formState[field].length > 0 ? (
+                  <ul className="client-user-permission-list">
+                    {formState[field].map((value) => <li key={value}>{value}</li>)}
+                  </ul>
+                ) : (
+                  <p className="client-user-authority-caption">No {field} assigned.</p>
+                )}
+              </section>
+            ))}
 
             <div className="client-user-toggle-grid">
               <label className={`client-user-toggle${formState.verified ? " is-selected" : ""}`}>
@@ -486,7 +463,7 @@ export default function ClientUserDetail() {
           </div>
         </section>
 
-        <section className="client-user-card">
+        <section className="client-user-card sunset-surface">
           <div className="client-user-card-header">
             <div>
               <div className="client-user-kicker">Tokens</div>
@@ -531,6 +508,32 @@ export default function ClientUserDetail() {
           </div>
         </section>
       </div>
+      <Modal show={permissionEditorOpen} onHide={() => setPermissionEditorOpen(false)} centered contentClassName="client-permission-modal" aria-labelledby="permission-editor-title">
+        <Modal.Header closeButton>
+          <Modal.Title id="permission-editor-title">Edit {permissionField}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>Choose {permissionField} from this client's catalog.</p>
+          <MultiSelect
+            label={permissionField === "authorities" ? "Authorities" : "Roles"}
+            data={permissionField === "authorities" ? authorityOptions : roleOptions}
+            classNames={CLIENT_SELECT_CLASSNAMES}
+            clearable
+            clearButtonProps={{ className: "client-select-clear" }}
+            comboboxProps={{ withinPortal: false }}
+            value={permissionDraft}
+            onChange={setPermissionDraft}
+            nothingFoundMessage="No matching options"
+          />
+        </Modal.Body>
+        <Modal.Footer>
+          <Button type="button" variant="secondary" onClick={() => setPermissionEditorOpen(false)}>Cancel</Button>
+          <Button type="button" onClick={() => {
+            handleFieldChange(permissionField, permissionField === "roles" ? sanitizeRoleValues(permissionDraft) : sanitizeTagValues(permissionDraft));
+            setPermissionEditorOpen(false);
+          }}>Apply</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 }

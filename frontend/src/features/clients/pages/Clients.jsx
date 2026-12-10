@@ -1,3 +1,5 @@
+import ClientsAccessPage from "./ClientsAccessPage";
+import StatusPage from "../../../shared/components/StatusPage";
 import ClientRegistrySection from "../components/ClientRegistrySection.jsx";
 import { useSubscription } from "../../subscriptions/context/SubscriptionContext";
 import "../styles/Clients.css";
@@ -6,37 +8,18 @@ export default function Clients() {
   const { isPaid, status } = useSubscription();
 
   if (status === "loading") {
-    return (
-      <div className="clients-locked-page">
-        <div className="clients-locked-card">
-          <div className="clients-locked-kicker">Checking plan</div>
-          <h1>Loading subscription access</h1>
-          <p className="clients-locked-copy">
-            We are checking whether this account can view registered clients.
-          </p>
-        </div>
-      </div>
-    );
+    return <StatusPage kicker="Checking your plan" title="Loading client access" tone="loading" message="We are checking the client tools included in your tier." />;
   }
-
-  if (!isPaid) {
-    return (
-      <div className="clients-locked-page">
-        <div className="clients-locked-card">
-          <div className="clients-locked-kicker">Paid Feature</div>
-          <h1>Unlock client registration with a paid plan</h1>
-          <p className="clients-locked-copy">
-            Upgrade your plan to review registered clients, attached users, and token activity.
-          </p>
-          <button type="button" className="clients-lock-button">
-            Purchase
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!isPaid) return <ClientsAccessPage />;
 
   return (
-    <ClientRegistrySection />
+    <div className="client-registry-page sunset-page">
+      <header className="client-registry-heading sunset-surface">
+        <div className="client-card-kicker">Your workspace</div>
+        <h1>Client registry</h1>
+        <p>Manage your applications, explore their users, and review access in one place.</p>
+      </header>
+      <ClientRegistrySection />
+    </div>
   );
 }

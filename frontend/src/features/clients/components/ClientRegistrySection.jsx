@@ -89,6 +89,7 @@ export default function ClientRegistrySection({ refreshKey = 0 }) {
           totalAuthorities: dashboardResponse.totalAuthorities,
         });
         setClientsError("");
+
       })
       .catch((error) => {
         if (!isMounted) {
@@ -161,11 +162,11 @@ export default function ClientRegistrySection({ refreshKey = 0 }) {
   };
 
   return (
-    <section className="client-card client-card-primary client-card-registry">
+    <section className="client-card client-card-primary client-card-registry sunset-surface">
       <div className="client-card-header">
         <div>
           <div className="client-card-kicker">Registry</div>
-          <div className="client-card-title">Registered clients</div>
+          <h2 className="client-card-title">Registered clients</h2>
         </div>
         <div className="client-card-caption">
           Expand a client row to inspect attached users and jump into user-level token details.
@@ -243,6 +244,8 @@ export default function ClientRegistrySection({ refreshKey = 0 }) {
                           <button
                             type="button"
                             className={`client-registry-action client-registry-action-users${isExpanded ? " is-active" : ""}`}
+                            aria-expanded={isExpanded}
+                            aria-controls={`client-users-${registeredClient.id}`}
                             onClick={() => toggleClientUsers(registeredClient.id)}
                           >
                             {isExpanded ? "Hide users" : "View users"}
@@ -255,7 +258,8 @@ export default function ClientRegistrySection({ refreshKey = 0 }) {
                   </div>
 
                   {isExpanded ? (
-                    <div className="client-users-panel">
+                    <div className="client-users-panel" id={`client-users-${registeredClient.id}`}>
+                      <h3 className="client-users-heading">Attached users</h3>
                       {usersStatus === "loading" ? (
                         <div className="client-users-empty">Loading attached users...</div>
                       ) : typeof usersStatus === "string" && usersStatus !== "ready" ? (

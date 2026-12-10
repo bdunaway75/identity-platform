@@ -2,7 +2,7 @@ export const ClientValidationMessages = {
   baseUrlRequired: "Base URL is required.",
   baseUrlNoSpaces: "Base URL cannot contain spaces.",
   baseUrlProtocol: "Base URL must start with http:// or https://.",
-  baseUrlOnly: "Base URL must be origin-only, like https://app.example.com.",
+  baseUrlOnly: "Enter only the base address, like https://app.example.com, without a page path or extra URL parameters.",
   urlEmpty: "This entry cannot be empty.",
   urlNoSpaces: "URLs cannot contain spaces.",
   urlAbsolute: "Enter a valid absolute http(s) URL.",
@@ -12,7 +12,7 @@ export const ClientValidationMessages = {
   invalidEntries: (fieldLabel: string) => `${fieldLabel} contains invalid entries.`,
   invalidEntryDetails: (fieldLabel: string, error: string, value: string) =>
     `${fieldLabel}: ${error} Offending value: ${value}.`,
-  clientNameRequired: "Client name is required.",
+  clientNameRequired: "Application name is required.",
   authMethodRequired: "Choose at least one client authentication method.",
   grantTypeRequired: "Choose at least one authorization grant type.",
   scopesRequired: "Add at least one allowed scope.",

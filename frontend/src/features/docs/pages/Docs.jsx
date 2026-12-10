@@ -1,10 +1,10 @@
 import "../styles/Docs.css";
-import { useState } from "react";
+import { useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const docSections = [
   {
     id: "overview",
-    number: "1.",
     kicker: "Overview",
     title: "What Identity Platform does",
     paragraphs: [
@@ -20,7 +20,6 @@ const docSections = [
   },
   {
     id: "protocols",
-    number: "2.",
     kicker: "Protocols",
     title: "How apps connect",
     paragraphs: [
@@ -36,7 +35,6 @@ const docSections = [
   },
   {
     id: "security",
-    number: "3.",
     kicker: "Security",
     title: "Keys, tokens, and passwords",
     paragraphs: [
@@ -53,7 +51,6 @@ const docSections = [
   },
   {
     id: "boundaries",
-    number: "4.",
     kicker: "Boundaries",
     title: "Ownership rules and token controls",
     paragraphs: [
@@ -70,7 +67,6 @@ const docSections = [
   },
   {
     id: "setup",
-    number: "5.",
     kicker: "Setup",
     title: "What an app needs",
     paragraphs: [
@@ -87,7 +83,6 @@ const docSections = [
   },
   {
     id: "integration",
-    number: "6.",
     kicker: "Integration",
     title: "What apps get back",
     paragraphs: [
@@ -104,7 +99,6 @@ const docSections = [
   },
   {
     id: "sessions",
-    number: "7.",
     kicker: "Sessions",
     title: "Token and session behavior",
     paragraphs: [
@@ -121,7 +115,6 @@ const docSections = [
   },
   {
     id: "limits",
-    number: "8.",
     kicker: "Limits",
     title: "Plan limits and backend checks",
     paragraphs: [
@@ -138,7 +131,6 @@ const docSections = [
   },
   {
     id: "onboarding",
-    number: "9.",
     kicker: "Quick Start",
     title: "Basic onboarding flow for customer applications",
     steps: [
@@ -152,99 +144,92 @@ const docSections = [
 ];
 
 export default function Docs() {
-  const [activeSectionId, setActiveSectionId] = useState(docSections[0].id);
-  const [mobileOpenSectionId, setMobileOpenSectionId] = useState(docSections[0].id);
-  const activeSection = docSections.find((section) => section.id === activeSectionId) ?? docSections[0];
-  const renderSectionContent = (section, inline = false) => (
-    <article
-      key={section.id}
-      className={`docs-article-section${section.id === "onboarding" ? " docs-article-section-emphasis" : ""}${inline ? " docs-article-section-inline" : ""}`}
-    >
-      <div className="docs-article-heading">
-        {!inline ? <span className="docs-article-number">{section.number}</span> : null}
-        <div className="docs-article-heading-copy">
-          <div className="docs-kicker">{section.kicker}</div>
-          <h2>{section.title}</h2>
-        </div>
-      </div>
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const activeIndex = Math.max(0, docSections.findIndex((section) => "#" + section.id === hash));
+  const activeSection = docSections[activeIndex];
+  const previousSection = docSections[activeIndex - 1];
+  const nextSection = docSections[activeIndex + 1];
 
-      {section.paragraphs?.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-
-      {section.highlights ? (
-        <ul className="docs-highlight-list">
-          {section.highlights.map((highlight) => (
-            <li key={highlight}>{highlight}</li>
-          ))}
-        </ul>
-      ) : null}
-
-      {section.steps ? (
-        <ol className="docs-step-list">
-          {section.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      ) : null}
-    </article>
-  );
+  useEffect(() => {
+    const heading = document.getElementById("docs-title");
+    heading.scrollIntoView({ block: "start", behavior: "instant" });
+    heading.focus({ preventScroll: true });
+  }, [activeSection.id]);
 
   return (
-    <div className="docs-page">
-      <section className="docs-hero">
-        <div className="docs-kicker">Security Docs</div>
-        <h1>How Identity Platform works</h1>
-        <p>
-          Identity Platform uses OAuth 2.0 and OpenID Connect, rotates JWT signing keys, and keeps client rules on
-          the backend so apps can integrate with it and admins can manage clients and users in one place.
-        </p>
-      </section>
-
-      <div className="docs-layout">
-        <aside className="docs-outline" aria-label="Documentation sections">
-          <div className="docs-outline-label">Docs</div>
-          <ol className="docs-outline-list">
-            {docSections.map((section) => {
-              const isActive = activeSectionId === section.id;
-              const isOpen = mobileOpenSectionId === section.id;
-
-              return (
-                <li className="docs-outline-item" key={section.id}>
-                  <button
-                    type="button"
-                    className={`docs-outline-button${isActive ? " is-selected" : ""}${isOpen ? " is-open" : ""}`}
-                    onClick={() => {
-                      setActiveSectionId(section.id);
-                      setMobileOpenSectionId((currentId) => (currentId === section.id ? null : section.id));
-                    }}
-                    aria-pressed={isActive}
-                    aria-expanded={isOpen}
-                  >
-                    <span className="docs-outline-number">{section.number}</span>
-                    <span className="docs-outline-text-wrap">
-                      <span className="docs-outline-text">{section.title}</span>
-                      <span className={`docs-outline-caret${isOpen ? " is-open" : ""}`} aria-hidden="true">
-                        <svg viewBox="0 0 20 20" fill="none">
-                          <path d="M5 7.5 10 12.5l5-5" />
-                        </svg>
-                      </span>
-                    </span>
-                  </button>
-                  {isOpen ? (
-                    <div className="docs-outline-mobile-content">
-                      {renderSectionContent(section, true)}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
+    <div className="docs-page sunset-page">
+      <div className="docs-layout sunset-surface">
+        <aside className="docs-outline" aria-label="Documentation contents">
+          <div className="docs-outline-label">In this guide</div>
+          <nav className="docs-outline-links">
+            {docSections.map((section) => (
+              <Link className="docs-outline-link" to={"#" + section.id} key={section.id}
+                    aria-current={section.id === activeSection.id ? "page" : undefined}>
+                {section.kicker}
+              </Link>
+            ))}
+          </nav>
+          <div className="docs-outline-help">
+            Connecting your first app?
+            <Link to="#onboarding">Follow the quick start</Link>
+          </div>
         </aside>
 
-        <section className="docs-content" aria-label="Documentation content">
-          {renderSectionContent(activeSection)}
-        </section>
+        <article className="docs-content" aria-labelledby="docs-title">
+          <header className="docs-header">
+            <div className="docs-kicker">Documentation</div>
+            <h1 id="docs-title" tabIndex={-1}>How Identity Platform works</h1>
+            <p className="docs-intro">
+              Learn how to connect your applications, configure clients, and manage users and access.
+            </p>
+            <Link className="docs-start-link" to="#onboarding">
+              Start with your first application <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <div className="docs-mobile-navigation">
+              <label htmlFor="docs-section">Choose a topic</label>
+              <select id="docs-section" value={activeSection.id} onChange={(event) => navigate("#" + event.target.value)}>
+                {docSections.map((section) => (
+                  <option value={section.id} key={section.id}>{section.kicker}</option>
+                ))}
+              </select>
+            </div>
+          </header>
+
+          <section className="docs-article-section" id={activeSection.id}
+                   aria-labelledby={activeSection.id + "-heading"}>
+            <div className="docs-kicker">{activeSection.kicker}</div>
+            <h2 id={activeSection.id + "-heading"}>{activeSection.title}</h2>
+            {activeSection.paragraphs?.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            {activeSection.highlights && (
+              <ul className="docs-highlight-list">
+                {activeSection.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+              </ul>
+            )}
+            {activeSection.steps && (
+              <ol className="docs-step-list">
+                {activeSection.steps.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+            )}
+          </section>
+
+          <footer className="docs-footer" aria-label="Documentation pagination">
+            {previousSection && (
+              <Link className="docs-page-previous" to={"#" + previousSection.id}>
+                <span className="docs-pagination-label">Previous</span>
+                {previousSection.kicker}
+              </Link>
+            )}
+            {nextSection && (
+              <Link className="docs-page-next" to={"#" + nextSection.id}>
+                <span className="docs-pagination-label">Next</span>
+                {nextSection.kicker}
+              </Link>
+            )}
+          </footer>
+        </article>
       </div>
     </div>
   );

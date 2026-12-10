@@ -19,6 +19,7 @@ export default function Callback() {
     <div className="login-root">
       <div className="login-shell">
         <div className="login-card">
+          <div className="auth-brand"><img className="auth-brand-logo" src="/ip-favicon.png" alt="Identity Platform logo" /></div>
           <div className="callback-badge">Signing In</div>
           <h1>Welcome back</h1>
           <p className="callback-copy">

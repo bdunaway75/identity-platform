@@ -1,17 +1,10 @@
-import Button from "../../../shared/components/Button";
-import "../styles/Clients.css";
+import { Link } from "react-router-dom";
+import StatusPage from "../../../shared/components/StatusPage";
 
 export default function ClientsAccessPage() {
   return (
-    <div className="clients-locked-page clients-locked-page-embedded">
-      <div className="clients-locked-card">
-        <div className="clients-locked-kicker">Paid Feature</div>
-        <h1>Unlock client tools with a paid plan</h1>
-        <p className="clients-locked-copy">
-          Paid plans include the client registry, new client creation, and client user management.
-        </p>
-        <Button type="button">Purchase</Button>
-      </div>
-        </div>
+    <StatusPage kicker="Upgrade your tier" title="Connect your applications with a paid plan" tone="access" message="Upgrade to register clients, manage their users, and review access in one place.">
+      <div className="status-actions"><Link className="btn btn-primary" to="/subscriptions">View subscription tiers</Link><Link className="btn btn-secondary" to="/home">Back to dashboard</Link></div>
+    </StatusPage>
   );
 }

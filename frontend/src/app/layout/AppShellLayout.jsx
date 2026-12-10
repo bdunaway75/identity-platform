@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {useNavBar} from "../context/NavBarContext.jsx";
 import NavigationIcon from "./NavigationIcon.jsx";
@@ -44,6 +44,7 @@ const creatorLinks = [
 
 export default function AppShellLayout() {
   const location = useLocation();
+  const mobileHeaderRef = useRef(null);
   const navigate = useNavigate();
   const [isAuthActionPending, setIsAuthActionPending] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -61,7 +62,7 @@ export default function AppShellLayout() {
 
   const currentNavItem = navItemList.find((item) => item.matches(currentPath)) ?? navItemList[0];
 
-  //Close mobile menu on re-renders
+  // Close the mobile menu when navigating.
   useEffect(() => {
     setIsMobileNavOpen(false);
   }, [location.pathname]);
@@ -74,11 +75,22 @@ export default function AppShellLayout() {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setIsMobileNavOpen(false);
+        mobileHeaderRef.current.querySelector(".mobile-nav-trigger").focus();
+      }
+    };
+
+    const handleOutsideClick = (event) => {
+      if (!mobileHeaderRef.current.contains(event.target)) {
+        setIsMobileNavOpen(false);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handleOutsideClick);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handleOutsideClick);
+    };
   }, [isMobileNavOpen]);
 
   const handleAuthAction = async () => {
@@ -190,7 +202,7 @@ export default function AppShellLayout() {
       </aside>
 
       <div className="app-shell">
-        <div className={`mobile-header-stack${isMobileNavOpen ? " is-menu-open" : ""}`}>
+        <div className="mobile-header-stack" ref={mobileHeaderRef}>
           <div className="mobile-topbar">
             <div className="mobile-topbar-row">
               <div className="mobile-topbar-branding">
@@ -208,6 +220,7 @@ export default function AppShellLayout() {
                 aria-controls="mobile-navigation-sheet"
                 aria-label={isMobileNavOpen ? "Close section menu" : "Open section menu"}
               >
+                <NavigationIcon to={currentNavItem.to} />
                 <span className="mobile-nav-trigger-copy">
                   <span className="mobile-nav-trigger-label">Section</span>
                   <span className="mobile-nav-trigger-value">{currentNavItem.label}</span>
@@ -221,29 +234,34 @@ export default function AppShellLayout() {
 
           <div
             id="mobile-navigation-sheet"
+            inert={isMobileNavOpen ? undefined : ""}
+            aria-hidden={!isMobileNavOpen}
             className={`mobile-nav-sheet${isMobileNavOpen ? " is-open" : ""}`}
           >
             <div className="mobile-nav-panel">
-              <div className="mobile-nav-panel-header">
-                <div className="mobile-nav-panel-kicker">Sections</div>
-                <div className="mobile-nav-panel-title">Choose where you want to go.</div>
-              </div>
+              <div className="mobile-nav-panel-content">
+                <div className="mobile-nav-panel-header">
+                  <div className="mobile-nav-panel-kicker">Sections</div>
+                  <div className="mobile-nav-panel-title">Choose where you want to go.</div>
+                </div>
 
-              <nav className="mobile-nav-list">
-                {renderNavLinks("mobile-nav-item")}
-                <button
-                  type="button"
-                  className="mobile-nav-item mobile-nav-auth-item"
-                  onClick={handleAuthAction}
-                  disabled={isAuthActionPending}
-                >
-                  {authActionLabel}
-                </button>
-              </nav>
+                <nav className="mobile-nav-list" aria-label="Mobile navigation">
+                  {renderNavLinks("mobile-nav-item")}
+                  <button
+                    type="button"
+                    className="mobile-nav-item mobile-nav-auth-item"
+                    onClick={handleAuthAction}
+                    disabled={isAuthActionPending}
+                  >
+                    <NavigationIcon to={isLoggedIn ? "/logout" : "/app/login"} />
+                    <span>{authActionLabel}</span>
+                  </button>
+                </nav>
 
-              <div className="mobile-nav-footer">
-                <div className="mobile-nav-socials" aria-label="Creator links">
-                  {renderCreatorLinks("creator-link")}
+                <div className="mobile-nav-footer">
+                  <div className="mobile-nav-socials" aria-label="Creator links">
+                    {renderCreatorLinks("creator-link")}
+                  </div>
                 </div>
               </div>
             </div>
