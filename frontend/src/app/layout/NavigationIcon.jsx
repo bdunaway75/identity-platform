@@ -1,4 +1,6 @@
 const paths = {
+  "/app/login": "M14 4h6v16h-6M3 12h12M10 7l5 5-5 5",
+  "/logout": "M10 4H4v16h6M9 12h12M16 7l5 5-5 5",
   "/": "m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9",
   "/home": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "/docs": "M12 6c-3-2-6-2-9-1v15c3-1 6-1 9 1m0-15c3-2 6-2 9-1v15c-3-1-6-1-9 1V6",

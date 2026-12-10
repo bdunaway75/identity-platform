@@ -64,6 +64,7 @@ export default function Logout() {
     <div className="login-root">
       <div className="login-shell">
         <div className="login-card">
+          <div className="auth-brand"><img className="auth-brand-logo" src="/ip-favicon.png" alt="Identity Platform logo" /></div>
           <div className="logout-badge">Signing Out</div>
           <h1>Wrapping things up</h1>
           <p className="logout-copy">

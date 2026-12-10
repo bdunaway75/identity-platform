@@ -30,25 +30,6 @@
     -webkit-appearance: none;
     margin: 0;
 }
-.leading-text-prefix {
-    display: inline-flex !important;
-    align-items: center;
-}
-
-.leading-text-prefix * {
-    border-top-left-radius: 0 !important;
-    border-bottom-left-radius: 0 !important;
-}
-
-.leading-text-field {
-    padding: 11px 12px;
-    border-top-left-radius: 12px !important;
-    border-bottom-left-radius: 12px !important;
-    border: 1px solid var(--border-subtle) !important;
-    background: rgba(124,124,124,0.3);
-    outline: none;
-    font-weight: bolder;
-}
 
 .text-input-field:focus {
     box-shadow: 0 0 0 1px #6366f1;
@@ -73,4 +54,3 @@
     font-size: 11px;
     padding-left: 6px;
 }
-

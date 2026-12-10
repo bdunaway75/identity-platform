@@ -61,6 +61,21 @@ function buildClientUserRouteState(activityUser) {
   };
 }
 
+const metricIconPaths = {
+  clients: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01M11 7h6M11 17h6",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  scopes: "M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4M8 12h8M12 8v8",
+  authorities: "m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-4 9 3 3 5-6",
+};
+
+function MetricIcon({ kind }) {
+  return (
+    <svg className="dashboard-metric-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d={metricIconPaths[kind]} />
+    </svg>
+  );
+}
+
 export default function Home() {
   const {
     tierName: subscriptionTierName,
@@ -237,7 +252,6 @@ export default function Home() {
           {
             label: "Client Access",
             value: "Upgrade required",
-            className: "dashboard-summary-tile-highlight",
           },
         ]
       : []),
@@ -259,19 +273,18 @@ export default function Home() {
   ];
 
   return (
-    <div className="clients-page dashboard-page">
+    <div className="clients-page dashboard-page dashboard-home dashboard-sunset sunset-page">
       <div className="client-shell">
-        <div className="client-header">
-          <div className="client-header-copy">
-            <div className="client-title">Identity Dashboard</div>
-            <div className="client-subtitle">
-              See your plan limits and manage clients.
-            </div>
+        <section className="client-header dashboard-welcome sunset-surface" aria-labelledby="dashboard-heading">
+          <div className="dashboard-welcome-copy">
+            <div className="dashboard-welcome-kicker">Your workspace at a glance</div>
+            <h1 className="client-title" id="dashboard-heading">Welcome back.</h1>
+            <p className="client-subtitle">Your clients, users, and plan, all in one place.</p>
           </div>
-        </div>
+        </section>
 
         <div className="dashboard-layout">
-          <section className="client-card client-card-primary dashboard-overview-card">
+          <section className="client-card dashboard-overview-card sunset-surface">
             <div className="client-card-header">
               <div>
                 <div className="client-card-kicker">Overview</div>
@@ -284,75 +297,75 @@ export default function Home() {
               </div>
             </div>
             <div className="client-card-contents dashboard-card-contents">
-              <div className={`dashboard-usage-card dashboard-usage-card-accent${dashboardSummary.clientsMaxed ? " is-maxed" : ""}`}>
+              <div data-metric="clients" className={`dashboard-usage-card${dashboardSummary.clientsMaxed ? " is-maxed" : ""}`}>
                 <div className="dashboard-usage-header">
                   <div>
-                    <div className="dashboard-usage-title">Registered clients</div>
+                    <div className="dashboard-usage-title"><MetricIcon kind="clients" />Registered clients</div>
                     <div className="dashboard-usage-caption">{dashboardSummary.clientLimitCaption}</div>
                   </div>
                   <div className="dashboard-usage-ratio">
-                    {isLoading ? "Loading..." : `${totalClients} / ${clientLimit}`}
+                    {isLoading ? "Loading..." : (<><span className="dashboard-usage-value">{totalClients.toLocaleString()}</span><span className="dashboard-usage-limit"> / {clientLimit.toLocaleString()}</span></>)}
                   </div>
                 </div>
                 <div className="dashboard-progress-track" aria-hidden="true">
                   <div
-                    className={`dashboard-progress-fill${dashboardSummary.clientsMaxed ? " dashboard-progress-fill-danger" : ""}`}
+                    className="dashboard-progress-fill"
                     style={{ width: `${dashboardSummary.clientUsagePercent}%` }}
                   />
                 </div>
               </div>
 
-              <div className={`dashboard-usage-card${dashboardSummary.usersMaxed ? " is-maxed" : ""}`}>
+              <div data-metric="users" className={`dashboard-usage-card${dashboardSummary.usersMaxed ? " is-maxed" : ""}`}>
                 <div className="dashboard-usage-header">
                   <div>
-                    <div className="dashboard-usage-title">Client users</div>
+                    <div className="dashboard-usage-title"><MetricIcon kind="users" />Client users</div>
                     <div className="dashboard-usage-caption">{dashboardSummary.userLimitCaption}</div>
                   </div>
                   <div className="dashboard-usage-ratio">
-                    {isLoading ? "Loading..." : `${totalUsers} / ${userLimit}`}
+                    {isLoading ? "Loading..." : (<><span className="dashboard-usage-value">{totalUsers.toLocaleString()}</span><span className="dashboard-usage-limit"> / {userLimit.toLocaleString()}</span></>)}
                   </div>
                 </div>
                 <div className="dashboard-progress-track" aria-hidden="true">
                   <div
-                    className={`dashboard-progress-fill dashboard-progress-fill-secondary${dashboardSummary.usersMaxed ? " dashboard-progress-fill-danger" : ""}`}
+                    className="dashboard-progress-fill"
                     style={{ width: `${dashboardSummary.userUsagePercent}%` }}
                   />
                 </div>
               </div>
 
-              <div className={`dashboard-usage-card${dashboardSummary.scopesMaxed ? " is-maxed" : ""}`}>
+              <div data-metric="scopes" className={`dashboard-usage-card${dashboardSummary.scopesMaxed ? " is-maxed" : ""}`}>
                 <div className="dashboard-usage-header">
                   <div>
-                    <div className="dashboard-usage-title">Scopes</div>
+                    <div className="dashboard-usage-title"><MetricIcon kind="scopes" />Scopes</div>
                     <div className="dashboard-usage-caption">{dashboardSummary.scopeLimitCaption}</div>
                   </div>
                   <div className="dashboard-usage-ratio">
-                    {isLoading ? "Loading..." : `${totalScopes} / ${scopeLimit}`}
+                    {isLoading ? "Loading..." : (<><span className="dashboard-usage-value">{totalScopes.toLocaleString()}</span><span className="dashboard-usage-limit"> / {scopeLimit.toLocaleString()}</span></>)}
                   </div>
                 </div>
                 <div className="dashboard-progress-track" aria-hidden="true">
                   <div
-                    className={`dashboard-progress-fill dashboard-progress-fill-tertiary${dashboardSummary.scopesMaxed ? " dashboard-progress-fill-danger" : ""}`}
+                    className="dashboard-progress-fill"
                     style={{ width: `${dashboardSummary.scopeUsagePercent}%` }}
                   />
                 </div>
               </div>
 
-              <div className={`dashboard-usage-card${dashboardSummary.authoritiesMaxed ? " is-maxed" : ""}`}>
+              <div data-metric="authorities" className={`dashboard-usage-card${dashboardSummary.authoritiesMaxed ? " is-maxed" : ""}`}>
                 <div className="dashboard-usage-header">
                   <div>
-                    <div className="dashboard-usage-title">Authorities</div>
+                    <div className="dashboard-usage-title"><MetricIcon kind="authorities" />Authorities</div>
                     <div className="dashboard-usage-caption">
                       {dashboardSummary.authorityLimitCaption} shared across roles and authorities.
                     </div>
                   </div>
                   <div className="dashboard-usage-ratio">
-                    {isLoading ? "Loading..." : `${totalAuthorities} / ${authorityLimit}`}
+                    {isLoading ? "Loading..." : (<><span className="dashboard-usage-value">{totalAuthorities.toLocaleString()}</span><span className="dashboard-usage-limit"> / {authorityLimit.toLocaleString()}</span></>)}
                   </div>
                 </div>
                 <div className="dashboard-progress-track" aria-hidden="true">
                   <div
-                    className={`dashboard-progress-fill dashboard-progress-fill-quaternary${dashboardSummary.authoritiesMaxed ? " dashboard-progress-fill-danger" : ""}`}
+                    className="dashboard-progress-fill"
                     style={{ width: `${dashboardSummary.authorityUsagePercent}%` }}
                   />
                 </div>
@@ -363,7 +376,7 @@ export default function Home() {
               >
                 {summaryTiles.map((tile) => (
                   <div
-                    className={`client-summary-tile${tile.className ? ` ${tile.className}` : ""}`}
+                    className="client-summary-tile"
                     key={tile.label}
                   >
                     <div className="client-summary-label">{tile.label}</div>
@@ -375,7 +388,7 @@ export default function Home() {
           </section>
 
           <div className="dashboard-secondary-grid">
-            <section className="client-card client-card-secondary">
+            <section className="client-card client-card-secondary sunset-surface">
               <div className="client-card-header">
                 <div>
                   <div className="client-card-kicker">Activity</div>

@@ -1,247 +1,190 @@
 .roadmap-page {
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
+  min-width: 0;
   color: var(--text-main);
 }
 
 .roadmap-hero,
-.roadmap-state-card {
-  border: 1px solid #30363d;
-  background: var(--surface);
+.roadmap-work {
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  box-shadow: 0 8px 28px rgba(91, 65, 122, 0.06);
 }
 
 .roadmap-hero {
   display: grid;
-  gap: 0.9rem;
-  padding: 1rem 1.2rem;
-  border-radius: 8px;
-}
-
-.roadmap-repo-line {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-  font-size: 0.9rem;
-}
-
-.roadmap-repo-owner,
-.roadmap-repo-separator {
-  color: var(--text-muted);
-}
-
-.roadmap-repo-name {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.roadmap-hero-main {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
+  justify-items: start;
   gap: 1rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
 }
 
-.roadmap-hero-main > div {
-  display: grid;
-  gap: 0.38rem;
+.roadmap-kicker {
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .roadmap-hero h1 {
   margin: 0;
-  color: var(--text-main);
-  font-size: 1.35rem;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
   line-height: 1.2;
+  letter-spacing: -0.035em;
 }
 
 .roadmap-hero p,
-.roadmap-state-copy,
-.roadmap-issue-row p {
+.roadmap-issue-row p,
+.roadmap-state p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
+  font-size: 0.9rem;
+  line-height: 1.75;
 }
 
-.roadmap-hero code,
-.roadmap-state-copy code {
-  padding: 0.08rem 0.35rem;
-  border-radius: 6px;
-  border: 1px solid #30363d;
-  background: var(--surface);
-  color: var(--text-main);
-  font-size: 0.72rem;
-}
+.roadmap-hero p { max-width: 40rem; }
 
 .roadmap-github-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 2rem;
-  padding: 0.36rem 0.75rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: #238636;
-  color: var(--text-main);
-  font-size: 0.78rem;
+  gap: 0.65rem;
+  color: var(--accent);
+  font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
-  white-space: nowrap;
 }
 
-.roadmap-state-card {
-  display: grid;
-  gap: 0.8rem;
-  padding: 1rem 1.1rem;
-  border-radius: 8px;
-}
-
-.roadmap-state-card-error {
-  border-color: rgba(248, 81, 73, 0.45);
-  background: rgba(248, 81, 73, 0.08);
-}
-
-.roadmap-state-title {
-  margin: 0;
-  color: var(--text-main);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.roadmap-issue-list {
-  overflow: hidden;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: var(--surface);
-}
+.roadmap-github-link:hover { color: var(--accent); text-decoration: underline; }
 
 .roadmap-list-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  flex-wrap: wrap;
-  min-height: 3.1rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #30363d;
-  background: var(--surface);
+  padding: 1.5rem 2rem;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.roadmap-open-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
+.roadmap-list-toolbar h2 {
+  margin: 0.4rem 0 0;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  scroll-margin-top: 2rem;
+}
+
+.roadmap-list-count {
+  display: grid;
+  gap: 0.3rem;
   color: var(--text-main);
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  text-align: right;
 }
 
-.roadmap-open-dot {
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 2px solid #3fb950;
-  border-radius: 999px;
-}
-
-.roadmap-list-filter {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
+.roadmap-list-count span { color: var(--text-muted); font-size: 0.75rem; }
 
 .roadmap-issue-row {
   display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.9rem 1rem;
-  border-bottom: 1px solid #30363d;
-  background: var(--surface);
-  transition: background-color 120ms ease;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.5rem 2rem;
 }
 
-.roadmap-issue-row:last-child {
-  border-bottom: 0;
+.roadmap-issue-row + .roadmap-issue-row { border-top: 1px solid var(--border-subtle); }
+
+.roadmap-issue-number {
+  padding-top: 0.15rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-.roadmap-issue-row:hover {
-  background: var(--surface);
-}
-
-.roadmap-issue-icon {
-  padding-top: 0.14rem;
-  color: #18704e;
-}
-
-.roadmap-issue-icon svg {
-  display: block;
-  width: 1rem;
-  height: 1rem;
-  fill: currentColor;
-}
-
-.roadmap-issue-content {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
-}
-
-.roadmap-issue-title-line {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  min-width: 0;
-}
+.roadmap-issue-content { display: grid; gap: 0.65rem; min-width: 0; }
+.roadmap-issue-content h3 { margin: 0; font-size: 1rem; line-height: 1.5; }
 
 .roadmap-issue-title {
   color: var(--text-main);
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.35;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
-.roadmap-issue-title:hover {
-  color: var(--accent);
-  text-decoration: none;
-}
+.roadmap-issue-title span { margin-left: 0.3rem; color: var(--accent); }
+.roadmap-issue-title:hover { color: var(--accent); }
+.roadmap-issue-row p { overflow-wrap: anywhere; }
 
-.roadmap-labels {
-  display: inline-flex;
+.roadmap-issue-details,
+.roadmap-labels,
+.roadmap-issue-meta {
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
+
+.roadmap-issue-details { justify-content: space-between; gap: 0.75rem 1.5rem; }
 
 .roadmap-label {
-  --roadmap-label-color: #6e7681;
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.15rem;
-  padding: 0.06rem 0.45rem;
-  border: 1px solid color-mix(in srgb, var(--roadmap-label-color), var(--border-subtle) 18%);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--roadmap-label-color), transparent 78%);
+  padding: 0.22rem 0.6rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--roadmap-label-color), transparent 90%);
   color: var(--text-main);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.roadmap-issue-meta { gap: 0.5rem 1rem; color: var(--text-muted); font-size: 0.73rem; }
+
+.roadmap-state { display: grid; gap: 0.65rem; padding: 2rem; }
+.roadmap-state h3 { margin: 0; font-size: 1rem; }
+.roadmap-state-error h3 { color: #ad3f51; }
+
+.roadmap-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.25rem 2rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.roadmap-pagination button {
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(99, 91, 219, 0.08);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
   font-weight: 600;
-  line-height: 1;
+  cursor: pointer;
 }
 
-.roadmap-issue-meta {
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  line-height: 1.45;
+.roadmap-pagination button:hover:not(:disabled) { background: rgba(99, 91, 219, 0.14); }
+.roadmap-pagination button:disabled { opacity: 0.4; cursor: default; }
+.roadmap-pagination > span { color: var(--text-muted); font-size: 0.78rem; }
+
+.roadmap-page a:focus-visible,
+.roadmap-page button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
-@media (max-width: 880px) {
-  .roadmap-hero-main,
-  .roadmap-list-toolbar {
-    align-items: stretch;
-    grid-template-columns: 1fr;
-    flex-direction: column;
-  }
+@media (max-width: 900px) {
+  .roadmap-list-toolbar { align-items: start; }
+  .roadmap-list-toolbar h2 { scroll-margin-top: 9rem; }
+  .roadmap-list-toolbar,
+  .roadmap-issue-row,
+  .roadmap-state { padding: 1.25rem; }
+  .roadmap-issue-row { grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.65rem; }
+  .roadmap-pagination { padding: 1.25rem; }
+}
 
-  .roadmap-github-link {
-    width: fit-content;
-  }
+@media (max-width: 480px) {
+  .roadmap-list-toolbar { flex-direction: column; }
+  .roadmap-list-count { text-align: left; }
+  .roadmap-issue-row { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .roadmap-pagination { gap: 0.5rem; padding-inline: 1rem; }
+  .roadmap-pagination button { padding-inline: 0.65rem; }
 }

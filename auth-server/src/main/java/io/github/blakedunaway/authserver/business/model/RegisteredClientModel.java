@@ -117,6 +117,7 @@ public final class RegisteredClientModel {
                                             : TokenSettings.withSettings(requested.getTokenSettings()).build();
 
         return RegisteredClientModel.builder()
+                                    .id(getId())
                                     .clientId(getClientId())
                                     .clientIdIssuedAt(getClientIdIssuedAt())
                                     .clientSecret(getClientSecret())

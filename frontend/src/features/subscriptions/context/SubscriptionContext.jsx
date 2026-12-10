@@ -56,8 +56,8 @@ export function SubscriptionProvider({children}) {
 
     useEffect(() => {
         loadTier();
-        setTier(subscriptionSnapshot.tier)
-    }, [subscriptionSnapshot.tier]);
+        setTier(subscriptionSnapshot.tierName);
+    }, [subscriptionSnapshot.tierName]);
 
     useEffect(() => {
         clearNavItems();

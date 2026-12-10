@@ -59,7 +59,7 @@
 
 .admin-tier-message[data-tone="error"] {
   border-color: rgba(248, 113, 113, 0.2);
-  background: rgba(127, 29, 29, 0.18);
+  background: #fff0f2;
   color: #b4233a;
 }
 

@@ -133,7 +133,7 @@ export default function AdminTiers() {
 
     return (
         <div className="admin-tiers">
-            <section className="client-card" aria-labelledby="admin-tiers-title">
+            <section className="client-card sunset-surface" aria-labelledby="admin-tiers-title">
                 <div className="client-card-header">
                     <div id="admin-tiers-title" className="client-card-kicker">Subscription tiers</div>
                 </div>
@@ -144,7 +144,7 @@ export default function AdminTiers() {
                         sortedTiers.length === 0 ? <p>No subscription tiers have been added.</p> :
                         <div className="subscriptions-tier-grid">
                             {sortedTiers.map((tier) => (
-                                <article className="subscriptions-tier-card admin-tier-card" key={tier.id}>
+                                <article className="subscriptions-tier-card admin-tier-card sunset-surface" key={tier.id}>
                                     <div className="subscriptions-tier-top">
                                         <div>
                                             <div className="admin-tier-name-row">

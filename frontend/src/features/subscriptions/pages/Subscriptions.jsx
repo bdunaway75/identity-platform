@@ -129,18 +129,13 @@ export default function Subscriptions() {
   };
 
   return (
-    <div className="subscriptions-page">
+    <div className="subscriptions-page sunset-page">
       <div className="client-shell">
-        <div className="client-header subscriptions-header">
-          <div className="client-header-copy">
-            <div className="client-title">Subscriptions</div>
-            <div className="client-subtitle">
-              {isDemoUser
-                ? "Demo accounts stay on their assigned plan. Subscription changes are disabled."
-                : "Compare plan limits and manage subscription access for your platform."}
-            </div>
-          </div>
-        </div>
+        <header className="sunset-heading sunset-surface">
+          <div className="client-card-kicker">Your plan</div>
+          <h1>Subscriptions</h1>
+          <p>{isDemoUser ? "Demo accounts stay on their assigned plan. Subscription changes are disabled." : "Find the right tier for your applications and manage your subscription."}</p>
+        </header>
 
         {(error || checkoutError) ? (
           <section className="subscriptions-alert-stack" aria-live="polite">
@@ -165,7 +160,7 @@ export default function Subscriptions() {
             const downgradeConsequences = isLowerTier ? buildDowngradeConsequences(plan, usage) : [];
             return (
               <article
-                className={`subscriptions-tier-card${isCurrentPlan ? " is-current" : ""}${isLowerTier ? " is-downgrade-option" : ""}${cardHoverable ? " is-hoverable" : ""}${cardClickable ? " is-clickable" : ""}${isPendingPlan ? " is-busy" : ""}${isWorking && !isPendingPlan ? " is-blocked" : ""}`}
+                className={`subscriptions-tier-card sunset-surface${isCurrentPlan ? " is-current" : ""}${isLowerTier ? " is-downgrade-option" : ""}${cardHoverable ? " is-hoverable" : ""}${cardClickable ? " is-clickable" : ""}${isPendingPlan ? " is-busy" : ""}${isWorking && !isPendingPlan ? " is-blocked" : ""}`}
                 key={plan?.id || plan?.name}
                 onClick={() => handleSelectPlan(plan)}
                 onKeyDown={(event) => {

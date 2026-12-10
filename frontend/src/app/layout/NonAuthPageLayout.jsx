@@ -11,7 +11,7 @@ export default function NonAuthPageLayout() {
 
         html.classList.add("login-page-theme");
         body.classList.add("login-page-theme");
-        themeColorMeta?.setAttribute("content", "#091112");
+        themeColorMeta?.setAttribute("content", "#f9f8fc");
 
         return () => {
             html.classList.remove("login-page-theme");
