@@ -125,12 +125,16 @@ public class PlatformLoginController {
 
     @PostMapping("/signUp")
     public String signUp(@ModelAttribute("platformRegisterDto") final PlatformRegisterDto platformRegisterDto,
-                         final BindingResult bindingResult) {
+                         final BindingResult bindingResult,
+                         @RequestParam(defaultValue = "") final String confirmPassword) {
         if (betaMode) {
             return "redirect:" + buildFrontendBetaRedirectUrl();
         }
 
         platformCredentialValidator.validateForSignUp(platformRegisterDto, bindingResult);
+        if (!StringUtils.equals(platformRegisterDto.getPassword(), confirmPassword)) {
+            bindingResult.reject("validation.password.mismatch");
+        }
         if (bindingResult.hasErrors()) {
             log.warn("Platform sign up validation failed for {}.", platformRegisterDto.getEmail());
             return "signUp";

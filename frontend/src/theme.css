@@ -154,11 +154,7 @@
 .sidebar-inline-toggle-icon {
     width: 14px;
     height: 14px;
-    stroke: var(--text-main);
-    fill: none;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    color: var(--text-main);
 }
 
 .brand {
@@ -388,10 +384,6 @@ html, body {
         height: 1rem;
         margin-left: auto;
         flex: 0 0 auto;
-        stroke: currentColor;
-        stroke-width: 1.7;
-        stroke-linecap: round;
-        stroke-linejoin: round;
         transition: transform 160ms ease;
     }
 
@@ -540,14 +532,6 @@ html, body {
     height: 1rem;
 }
 
-.creator-link svg * {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.75;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 /* =====================
    BUTTONS
    ===================== */
@@ -634,10 +618,6 @@ html, body {
     width: 1.15rem;
     height: 1.15rem;
     flex: 0 0 auto;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 .nav-item:focus-visible, .mobile-nav-item:focus-visible, .btn:focus-visible {
     outline: 3px solid rgba(99, 91, 219, 0.3);

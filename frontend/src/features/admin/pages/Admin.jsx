@@ -1,10 +1,8 @@
 import { useSubscription } from "../../subscriptions/context/SubscriptionContext";
 import { useEffect, useMemo, useState } from "react";
-import Spinner from "react-bootstrap/Spinner";
+import StatusPage from "../../../shared/components/StatusPage";
 import { Navigate } from "react-router-dom";
 import { fetchAdminDashboard } from "../../clients/services/platform";
-import "../../clients/styles/Clients.css";
-import "../../home/styles/Home.css";
 import AdminTiers from "../components/AdminTiers";
 import "../styles/Admin.css";
 
@@ -64,7 +62,7 @@ export default function Admin() {
   }, [demoCodes]);
 
   if (status === "loading") {
-    return <Spinner animation="grow" />;
+    return <StatusPage kicker="Administration" title="Loading your workspace" tone="loading" />;
   }
 
   if (!isAdmin) {
@@ -72,80 +70,48 @@ export default function Admin() {
   }
 
   return (
-    <div className="clients-page admin-page sunset-page">
-      <div className="client-shell">
-        <header className="sunset-heading sunset-surface">
-          <div className="client-card-kicker">Administration</div>
-          <h1>Admin dashboard</h1>
-          <p>Manage subscription tiers and keep an eye on demo access.</p>
-        </header>
+    <div className="admin-page sunset-page">
+      <header className="sunset-heading sunset-surface">
+        <div className="admin-kicker">Administration</div>
+        <h1>Admin dashboard</h1>
+        <p>Manage your platform's plans and keep track of demo access.</p>
+      </header>
 
-        <div className="dashboard-layout admin-demo-layout">
-          <section className="client-card admin-demo-card sunset-surface">
-            <div className="client-card-header">
-              <div className="client-card-kicker">Demo access code usage</div>
-            </div>
-            <div className="client-card-contents admin-demo-table">
-              <div className="dashboard-activity-section">
-                <div className="dashboard-activity-table-shell">
-                  <div className="dashboard-activity-table-head" role="row">
-                    <span role="columnheader">Access code</span>
-                    <span role="columnheader">Usage</span>
-                    <span role="columnheader">Limit</span>
-                  </div>
+      <div className="admin-demo-layout">
+        <section className="admin-panel sunset-surface" aria-labelledby="demo-codes-title">
+          <header className="admin-panel-heading">
+            <div className="admin-kicker">Demo access</div>
+            <h2 id="demo-codes-title">Access code activity</h2>
+            <p>See how your demo invitations are being used.</p>
+          </header>
+          {isLoading || error || demoCodes.length === 0 ? (
+            <p className="admin-empty" role={error ? "alert" : "status"}>
+              {isLoading ? "Loading demo access codes..." : error || "No demo access codes yet."}
+            </p>
+          ) : (
+            <table className="admin-code-table">
+              <thead><tr><th>Access code</th><th>Used</th><th>Limit</th></tr></thead>
+              <tbody>{demoCodes.map((code) => (
+                <tr key={code.accessCode}><td>{code.accessCode}</td><td>{code.useCount}</td><td>{code.useLimit}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </section>
 
-                  {isLoading ? (
-                    <div className="dashboard-activity-empty">Loading demo access codes...</div>
-                  ) : error ? (
-                    <div className="dashboard-activity-empty">{error}</div>
-                  ) : demoCodes.length === 0 ? (
-                    <div className="dashboard-activity-empty">No demo access codes were returned.</div>
-                  ) : (
-                    <div className="dashboard-activity-table-scroll">
-                      <div className="dashboard-activity-table-body">
-                        {demoCodes.map((code) => (
-                          <div className="dashboard-activity-row" key={code.accessCode}>
-                            <div className="dashboard-activity-cell dashboard-activity-cell-user">
-                              <div className="dashboard-activity-title">{code.accessCode}</div>
-                            </div>
-                            <div className="dashboard-activity-cell dashboard-activity-cell-time">
-                              {code.useCount} used
-                            </div>
-                            <div className="dashboard-activity-cell dashboard-activity-cell-action">
-                              <span className="dashboard-activity-open-muted">{code.useLimit}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="client-card admin-demo-card sunset-surface">
-            <div className="client-card-header">
-              <div className="client-card-kicker">Usage statistics</div>
-            </div>
-            <div className="client-card-contents admin-demo-summary">
-              <div className="client-summary-tile">
-                <div className="client-summary-label">Total available codes</div>
-                <div className="client-summary-value">{isLoading ? "..." : summary.totalCodes}</div>
-              </div>
-              <div className="client-summary-tile">
-                <div className="client-summary-label">Total uses across all codes</div>
-                <div className="client-summary-value">{isLoading ? "..." : summary.totalUses}</div>
-              </div>
-              <div className="client-summary-tile">
-                <div className="client-summary-label">Total allowed uses across all codes</div>
-                <div className="client-summary-value">{isLoading ? "..." : summary.totalCapacity}</div>
-              </div>
-            </div>
-          </section>
-        </div>
-        <AdminTiers />
+        <section className="admin-panel sunset-surface" aria-labelledby="demo-summary-title">
+          <header className="admin-panel-heading">
+            <div className="admin-kicker">At a glance</div>
+            <h2 id="demo-summary-title">Demo usage</h2>
+            <p>A quick overview of your access codes.</p>
+          </header>
+          <dl className="admin-demo-summary">
+            <div><dt>Available codes</dt><dd>{isLoading ? "..." : summary.totalCodes.toLocaleString()}</dd></div>
+            <div><dt>Total uses</dt><dd>{isLoading ? "..." : summary.totalUses.toLocaleString()}</dd></div>
+            <div><dt>Allowed uses</dt><dd>{isLoading ? "..." : summary.totalCapacity.toLocaleString()}</dd></div>
+          </dl>
+        </section>
       </div>
+      <AdminTiers />
     </div>
   );
 }

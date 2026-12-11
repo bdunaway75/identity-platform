@@ -11,8 +11,6 @@ public final class AuthorityUtility {
 
     public static final String ROLE_PLATFORM_USER = "ROLE_PLATFORM_USER";
 
-    public static final String PLATFORM_TIER_PAID = "PLATFORM_TIER_PAID";
-
     private AuthorityUtility() {
     }
 
@@ -66,4 +64,5 @@ public final class AuthorityUtility {
                                                      .filter(value -> value.startsWith("ROLE_"))
                                                      .collect(Collectors.toCollection(HashSet::new));
     }
+
 }

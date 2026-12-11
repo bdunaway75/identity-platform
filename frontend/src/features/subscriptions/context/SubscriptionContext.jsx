@@ -23,16 +23,11 @@ const DEFAULT_SUBSCRIPTION_SNAPSHOT = Object.freeze({
                                                         totalRoles: 0,
                                                     });
 
-function hasPlatformAccess(subscriptionSnapshot) {
-    return Boolean(subscriptionSnapshot.isDemoUser) || !subscriptionSnapshot.baseTier;
-}
-
 export function SubscriptionProvider({children}) {
     const [subscriptionSnapshot, setSubscriptionSnapshot] = useState(DEFAULT_SUBSCRIPTION_SNAPSHOT);
     const [status, setStatus] = useState("loading");
     const [error, setError] = useState("");
     const {setTier, setNavItems, clearNavItems} = useNavBar();
-    const isPaid = hasPlatformAccess(subscriptionSnapshot);
 
     async function loadTier(options = {}) {
         const {force = false} = options;
@@ -87,31 +82,21 @@ export function SubscriptionProvider({children}) {
                 });
             }
 
-            if (isPaid) {
-                next.set("/clients", {
-                    to: "/clients",
-                    label: "Registry",
-                    section: "Workspace",
-                    end: false,
-                    matches: (pathname) =>
-                        pathname.startsWith("/clients") && pathname !== "/clients/new",
-                });
-                next.set("/clients/new", {
-                    to: "/clients/new",
-                    label: "New Client",
-                    section: "Workspace",
-                    end: false,
-                    matches: (pathname) => pathname === "/clients/new",
-                });
-            } else {
-                next.set("/clients", {
-                    to: "/clients",
-                    label: "Clients",
-                    section: "Workspace",
-                    end: false,
-                    matches: (pathname) => pathname.startsWith("/clients"),
-                });
-            }
+            next.set("/clients", {
+                to: "/clients",
+                label: "Registry",
+                section: "Workspace",
+                end: false,
+                matches: (pathname) => pathname.startsWith("/clients") && pathname !== "/clients/new",
+            });
+
+            next.set("/clients/new", {
+                to: "/clients/new",
+                label: "New Client",
+                section: "Workspace",
+                end: false,
+                matches: (pathname) => pathname === "/clients/new",
+            });
 
             next.set("/subscriptions", {
                 to: "/subscriptions",
@@ -137,7 +122,7 @@ export function SubscriptionProvider({children}) {
 
             return next;
         });
-    }, [clearNavItems, isPaid, setNavItems, subscriptionSnapshot.isAdmin]);
+    }, [clearNavItems, setNavItems, subscriptionSnapshot.isAdmin]);
 
 
     const value = useMemo(() => ({
@@ -147,7 +132,6 @@ export function SubscriptionProvider({children}) {
         tiers: subscriptionSnapshot.tiers,
         isDemoUser: subscriptionSnapshot.isDemoUser,
         isAdmin: subscriptionSnapshot.isAdmin,
-        isPaid,
         limits: {
             registeredClients: subscriptionSnapshot.allowedNumberOfRegisteredClients,
             globalUsers: subscriptionSnapshot.allowedNumberOfGlobalUsers,
@@ -166,7 +150,6 @@ export function SubscriptionProvider({children}) {
         source: subscriptionSnapshot.source,
     }), [
                               error,
-                              isPaid,
                               status,
                               subscriptionSnapshot,
                           ]);

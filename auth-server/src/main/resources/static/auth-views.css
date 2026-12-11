@@ -104,22 +104,6 @@ body.auth-page::after {
     z-index: 1;
 }
 
-.auth-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: fit-content;
-    padding: 0.32rem 0.72rem;
-    margin: 0 auto 1rem;
-    border-radius: 999px;
-    border: 1px solid var(--auth-card-border);
-    background: #efedfc;
-    color: var(--auth-accent-0);
-    font-size: 0.72rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
 .auth-header {
     margin-bottom: 1.4rem;
     text-align: center;
@@ -407,6 +391,34 @@ body.auth-page::after {
     box-shadow: 0 0 0 3px rgba(99, 91, 219, 0.12);
 }
 
+.auth-input.auth-input-match {
+    border-color: #21855b;
+    background: #f1fbf5;
+}
+
+.auth-input.auth-input-match:focus {
+    box-shadow: 0 0 0 3px rgba(33, 133, 91, 0.12);
+}
+
+.auth-input.auth-input-mismatch {
+    border-color: var(--auth-danger);
+}
+
+.auth-input.auth-input-mismatch:focus {
+    box-shadow: 0 0 0 3px rgba(180, 35, 58, 0.12);
+}
+
+.auth-field-feedback {
+    margin: 0.4rem 0 0;
+    padding-left: 0.25rem;
+    color: var(--auth-danger);
+    font-size: 0.8rem;
+}
+
+.auth-field-feedback[data-match="true"] {
+    color: #21855b;
+}
+
 .auth-actions {
     margin-top: 1.1rem;
 }
@@ -455,13 +467,6 @@ body.auth-page::after {
     box-shadow:
         0 0 0 1px rgba(255, 255, 255, 0.12),
         0 10px 24px rgba(0, 0, 0, 0.2);
-}
-
-.auth-error-state .auth-badge {
-    margin-bottom: 1.25rem;
-    background: rgba(248, 113, 113, 0.1);
-    border-color: rgba(248, 113, 113, 0.18);
-    color: var(--auth-danger);
 }
 
 .auth-error-state .auth-title {
