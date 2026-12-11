@@ -15,7 +15,6 @@
     <section class="auth-card auth-card-wide">
         <div class="auth-content">
             <header class="auth-header">
-                <div class="auth-badge">Email Verification</div>
                 <div class="auth-mail-hero" aria-hidden="true">
                     <span class="auth-mail-icon"></span>
                 </div>

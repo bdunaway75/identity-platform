@@ -1,3 +1,4 @@
+import { BriefcaseBusiness, ChevronDown, CodeXml, Mail, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {useNavBar} from "../context/NavBarContext.jsx";
@@ -10,35 +11,19 @@ const creatorLinks = [
     label: "Email Blake Dunaway",
     href: "mailto:badunawa@alumni.iu.edu",
     external: false,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="14" rx="2.5" />
-        <path d="m4 7 8 6 8-6" />
-      </svg>
-    ),
+    icon: <Mail strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: "Blake Dunaway on GitHub",
     href: "https://github.com/bdunaway75/bdunaway75",
     external: true,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M9 19c-5 1.5-5-2.5-7-3" />
-        <path d="M15 22v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 19.5 4.77 5.07 5.07 0 0 0 19.41 1S18.23.65 15.5 2.48a13.38 13.38 0 0 0-7 0C5.77.65 4.59 1 4.59 1A5.07 5.07 0 0 0 4.5 4.77 5.44 5.44 0 0 0 3 8.52c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 8.5 18.13V22" />
-      </svg>
-    ),
+    icon: <CodeXml strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: "Blake Dunaway on LinkedIn",
     href: "https://www.linkedin.com/in/blake-dunaway",
     external: true,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-        <rect x="2" y="9" width="4" height="12" />
-        <circle cx="4" cy="4" r="2" />
-      </svg>
-    ),
+    icon: <BriefcaseBusiness strokeWidth={1.75} aria-hidden="true" />,
   },
 ];
 
@@ -167,19 +152,7 @@ export default function AppShellLayout() {
             aria-label={isSidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             aria-expanded={!isSidebarCollapsed}
           >
-            <svg
-              className="sidebar-inline-toggle-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="3" height="14" rx="1.5" />
-              {isSidebarCollapsed ? (
-                <path d="M9 10h8M13 6l4 4-4 4" />
-              ) : (
-                <path d="M17 10H9M13 6l-4 4 4 4" />
-              )}
-            </svg>
+            {isSidebarCollapsed ? <PanelLeftOpen className="sidebar-inline-toggle-icon" strokeWidth={1.75} aria-hidden="true" /> : <PanelLeftClose className="sidebar-inline-toggle-icon" strokeWidth={1.75} aria-hidden="true" />}
           </button>
         </div>
 
@@ -225,9 +198,7 @@ export default function AppShellLayout() {
                   <span className="mobile-nav-trigger-label">Section</span>
                   <span className="mobile-nav-trigger-value">{currentNavItem.label}</span>
                 </span>
-                <svg className="mobile-nav-trigger-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M5 7.5 10 12.5l5-5" />
-                </svg>
+                <ChevronDown className="mobile-nav-trigger-icon" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { Scan, Server, ShieldCheck, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSubscription } from "../../subscriptions/context/SubscriptionContext";
@@ -61,19 +62,11 @@ function buildClientUserRouteState(activityUser) {
   };
 }
 
-const metricIconPaths = {
-  clients: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01M11 7h6M11 17h6",
-  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
-  scopes: "M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4M8 12h8M12 8v8",
-  authorities: "m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-4 9 3 3 5-6",
-};
+const metricIcons = { clients: Server, users: Users, scopes: Scan, authorities: ShieldCheck };
 
 function MetricIcon({ kind }) {
-  return (
-    <svg className="dashboard-metric-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d={metricIconPaths[kind]} />
-    </svg>
-  );
+  const Icon = metricIcons[kind];
+  return <Icon className="dashboard-metric-icon" strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export default function Home() {
@@ -81,7 +74,6 @@ export default function Home() {
     tierName: subscriptionTierName,
     limits,
     status,
-    isPaid,
   } = useSubscription();
   const [isLoading, setIsLoading] = useState(true);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -247,14 +239,6 @@ export default function Home() {
       label: "Total authorities",
       value: isLoading ? "Loading..." : totalAuthorities,
     },
-    ...(!isPaid
-      ? [
-          {
-            label: "Client Access",
-            value: "Upgrade required",
-          },
-        ]
-      : []),
   ];
   // TODO: Replace these placeholder sections with real logout and session-expiry events once the platform activity model exposes them.
   const futureActivitySections = [
@@ -289,11 +273,6 @@ export default function Home() {
               <div>
                 <div className="client-card-kicker">Overview</div>
                 <div className="client-card-title">Plan and usage</div>
-              </div>
-              <div className="client-card-caption">
-                {status === "loading"
-                  ? "Checking plan access..."
-                  : `Current tier: ${subscriptionTierName}`}
               </div>
             </div>
             <div className="client-card-contents dashboard-card-contents">

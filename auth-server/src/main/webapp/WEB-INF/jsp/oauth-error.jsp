@@ -14,7 +14,6 @@
 <main class="auth-shell">
     <section class="auth-card">
         <div class="auth-content auth-error-state">
-            <div class="auth-badge">Authorization Error</div>
 
             <header class="auth-header">
                 <h1 class="auth-title">Authorization failed</h1>

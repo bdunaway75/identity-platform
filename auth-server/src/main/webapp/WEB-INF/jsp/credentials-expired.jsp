@@ -17,7 +17,6 @@
     <form class="auth-card" method="post" action="${formAction}" autocomplete="on">
         <div class="auth-content">
             <div class="auth-header">
-                <div class="auth-badge">Password Update</div>
                 <h1 class="auth-title">Your password has expired</h1>
                 <div class="auth-subtitle">
                     Update your password to continue signing in. After saving your new password, you will be sent back to the login page.

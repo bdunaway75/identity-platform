@@ -27,7 +27,6 @@
     <form:form cssClass="auth-card" method="post" action="${loginAction}" modelAttribute="${modelName}" autocomplete="on">
         <div class="auth-content">
             <div class="auth-header">
-                <div class="auth-badge">Sign In</div>
                 <h1 class="auth-title">Welcome back</h1>
                 <div class="auth-subtitle">
                     Sign in to continue to your workspace and finish the authorization flow securely.

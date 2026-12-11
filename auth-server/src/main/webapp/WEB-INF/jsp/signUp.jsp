@@ -26,7 +26,6 @@
     <form:form cssClass="auth-card" method="post" action="${signUpAction}" modelAttribute="${modelName}" autocomplete="on">
         <div class="auth-content">
             <div class="auth-header">
-                <div class="auth-badge">Create Account</div>
                 <h1 class="auth-title">Set up your sign-in</h1>
                 <div class="auth-subtitle">
                     Create your account so you can continue into the app after authorization.
@@ -72,6 +71,23 @@
                 />
             </div>
 
+            <div class="auth-field">
+                <label class="auth-label" for="confirmPassword">Confirm password</label>
+                <input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        class="auth-input"
+                        type="password"
+                        placeholder="Re-enter your password"
+                        autocomplete="new-password"
+                        aria-describedby="passwordMatchMessage"
+                        minlength="8"
+                        maxlength="72"
+                        required
+                />
+                <p id="passwordMatchMessage" class="auth-field-feedback" role="status" hidden></p>
+            </div>
+
             <div class="auth-actions">
                 <button class="auth-button" type="submit">Create account</button>
             </div>
@@ -85,5 +101,33 @@
         </div>
     </form:form>
 </div>
+<script>
+    (() => {
+        const password = document.getElementById("password");
+        const confirmation = document.getElementById("confirmPassword");
+        const feedback = document.getElementById("passwordMatchMessage");
+        function validatePasswords() {
+            const hasConfirmation = confirmation.value.length > 0;
+            const matches = hasConfirmation && confirmation.value === password.value;
+            const mismatch = hasConfirmation && !matches;
+            confirmation.setCustomValidity(mismatch ? "Passwords do not match." : "");
+            confirmation.setAttribute("aria-invalid", String(mismatch));
+            [password, confirmation].forEach((input) => input.classList.toggle("auth-input-match", matches));
+            confirmation.classList.toggle("auth-input-mismatch", mismatch);
+            feedback.hidden = !hasConfirmation;
+            feedback.dataset.match = String(matches);
+            feedback.textContent = hasConfirmation ? (matches ? "Passwords match." : "Passwords do not match.") : "";
+        }
+        [password, confirmation].forEach((input) => {
+            input.addEventListener("input", validatePasswords);
+            input.addEventListener("change", validatePasswords);
+        });
+        password.form.addEventListener("submit", (event) => {
+            validatePasswords();
+            if (!password.form.reportValidity()) event.preventDefault();
+        });
+        validatePasswords();
+    })();
+</script>
 </body>
 </html>

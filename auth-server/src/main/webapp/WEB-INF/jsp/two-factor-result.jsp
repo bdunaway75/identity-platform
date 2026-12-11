@@ -15,7 +15,6 @@
     <section class="auth-card">
         <div class="auth-content ${success ? '' : 'auth-error-state'}">
             <header class="auth-header">
-                <div class="auth-badge">${badge}</div>
                 <h1 class="auth-title">${title}</h1>
                 <p class="auth-subtitle">${subtitle}</p>
             </header>

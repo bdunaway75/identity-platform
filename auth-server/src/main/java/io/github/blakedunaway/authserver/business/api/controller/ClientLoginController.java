@@ -9,11 +9,9 @@ import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.security.session.AuthSessionHandler;
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
 import io.github.blakedunaway.authserver.util.RedisUtility;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
@@ -27,12 +25,15 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
-import java.time.LocalDateTime;
 
 @RequiredArgsConstructor
 @Controller
@@ -133,6 +134,7 @@ public class ClientLoginController {
     @PostMapping("/signUp")
     public String signUp(@ModelAttribute("registerDto") final ClientRegisterDto clientRegisterDto,
                          final BindingResult bindingResult,
+                         @RequestParam(defaultValue = "") final String confirmPassword,
                          final HttpServletRequest request,
                          final HttpServletResponse response) {
         final SavedRequest saved = requestCache.getRequest(request, response);
@@ -145,6 +147,9 @@ public class ClientLoginController {
         }
 
         clientCredentialValidator.validateForSignUp(clientRegisterDto, bindingResult);
+        if (!StringUtils.equals(clientRegisterDto.getPassword(), confirmPassword)) {
+            bindingResult.reject("validation.password.mismatch");
+        }
         if (bindingResult.hasErrors()) {
             return "signUp";
         }

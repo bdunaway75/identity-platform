@@ -1,3 +1,4 @@
+import { AppWindow, Check, ClipboardCheck, LockKeyhole, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Popover, TagsInput } from "@mantine/core";
@@ -20,35 +21,35 @@ const steps = [
     heading: "Start with your application",
     description: "Give your application a recognizable name and tell us where it runs. These details help you identify it in your registry.",
     includes: ["Application name", "Application base URL"],
-    icon: "M3 4h18v16H3zM3 9h18M7 6.5h.01M10 6.5h.01M8 13h8M8 16h5",
+    Icon: AppWindow,
   },
   {
     title: "Sign-in flow",
     heading: "Choose how people sign in",
     description: "Set up how your application connects to Identity Platform and where people return after signing in or out.",
     includes: ["Authentication methods", "Grant types", "Sign-in return URLs", "Sign-out return URLs"],
-    icon: "M14 4h6v16h-6M3 12h12M10 7l5 5-5 5",
+    Icon: LogIn,
   },
   {
     title: "Permissions",
     heading: "What should users be allowed to do in your application?",
     description: "Define what your application can request from Identity Platform, then add the roles and permissions you can assign to its users.",
     includes: ["Scopes", "Roles", "Authorities"],
-    icon: "m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-4 9 3 3 5-6",
+    Icon: ShieldCheck,
   },
   {
     title: "Security and sessions",
     heading: "How should Identity Platform protect sign-in and manage tokens?",
     description: "Choose whether users approve access, how sign-in codes are protected, and how long your application's tokens remain valid.",
     includes: ["Sign-in protections", "Authorization consent", "Token lifetimes", "Refresh-token behavior"],
-    icon: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v3",
+    Icon: LockKeyhole,
   },
   {
     title: "Review and create",
     heading: "Make sure everything looks right",
     description: "Review your choices together before creating the client. You will be able to return to any section to make changes.",
     includes: ["Application summary", "Sign-in configuration", "Access and security"],
-    icon: "M7 3h10v3h4v15H3V6h4V3Zm0 3h10M7 11l2 2 3-3M7 17h10",
+    Icon: ClipboardCheck,
   },
 ];
 
@@ -503,7 +504,7 @@ export default function ClientCreationFlow({ isEditMode, client, onChange, valid
                 <li key={item.title}>
                   <button type="button" onClick={() => goToStep(index)} disabled={isSubmitting} aria-current={index === activeStep ? "step" : undefined} className={"client-creation-step" + (index < activeStep ? " is-complete" : "")}>
                     <span className="client-creation-step-number" aria-hidden="true">
-                      {index < activeStep ? <svg viewBox="0 0 20 20" fill="none"><path d="m5 10 3 3 7-7" /></svg> : index + 1}
+                      {index < activeStep ? <Check strokeWidth={1.75} aria-hidden="true" /> : index + 1}
                     </span>
                     <span>{item.title}</span>
                   </button>
@@ -515,7 +516,7 @@ export default function ClientCreationFlow({ isEditMode, client, onChange, valid
 
         <div key={activeStep + "-" + showOverview + "-" + applicationStage + "-" + signInStage + "-" + permissionStage + "-" + securityStage} className={"client-creation-panel client-creation-panel-" + direction}>
           <div className="client-creation-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none"><path d={step.icon} /></svg>
+            <step.Icon strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="client-card-kicker">{step.title}</div>
           <h2 ref={headingRef} tabIndex={-1}>{screen.heading}</h2>

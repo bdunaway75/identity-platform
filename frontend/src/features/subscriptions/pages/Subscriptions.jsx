@@ -2,12 +2,13 @@ import { useSubscription } from "../context/SubscriptionContext";
 import { createSubscriptionPortalSession } from "../services/subscription";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import "../../clients/styles/Clients.css";
+import Button from "../../../shared/components/Button";
+import StatusPage from "../../../shared/components/StatusPage";
 import "../styles/Subscriptions.css";
 
 function formatPrice(price) {
   const numericPrice = Number(price || 0);
-  return numericPrice <= 0 ? "$0/mo" : `$${numericPrice}/mo`;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(numericPrice);
 }
 
 function formatLimitValue(value) {
@@ -65,40 +66,25 @@ function buildDowngradeConsequences(plan, usage) {
 }
 
 export default function Subscriptions() {
-  const {
-    tierId,
-    tiers,
-    isDemoUser,
-    limits,
-    usage,
-    status,
-    error,
-  } = useSubscription();
+  const { tierId, tierName, tiers, isDemoUser, limits, usage, status, error } = useSubscription();
   const [searchParams] = useSearchParams();
   const [checkoutError, setCheckoutError] = useState(() => searchParams.get("message") || "");
   const [pendingPlanId, setPendingPlanId] = useState("");
-  const [pendingActionLabel, setPendingActionLabel] = useState("");
-  const totalUsers = Number(usage?.globalUsers || 0);
-  const totalClients = Number(usage?.registeredClients || 0);
-  const totalScopes = Number(usage?.globalScopes || 0);
-  const totalAuthorities = Number(usage?.globalAuthorities || 0);
-  const allowedUsers = Number(limits?.globalUsers || 0);
-  const allowedClients = Number(limits?.registeredClients || 0);
+  const usageMetrics = [
+    { label: "Registered clients", used: Number(usage.registeredClients || 0), limit: Number(limits.registeredClients || 0) },
+    { label: "Client users", used: Number(usage.globalUsers || 0), limit: Number(limits.globalUsers || 0) },
+    { label: "Scopes", used: Number(usage.globalScopes || 0), limit: Number(limits.globalScopes || 0) },
+    { label: "Authorities", used: Number(usage.globalAuthorities || 0), limit: Number(limits.globalAuthorities || 0) },
+  ];
   const sortedTiers = [...(Array.isArray(tiers) ? tiers : [])].sort((left, right) =>
     Number(left.price) - Number(right.price)
   );
   const currentTier = sortedTiers.find((tier) => tier.id === tierId) ?? null;
-  const visibleTiers = sortedTiers;
   const currentTierPrice = Number(currentTier?.price ?? 0);
   const isWorking = pendingPlanId.length > 0;
 
   if (status === "loading") {
-    return (
-      <div className="subscriptions-loading-state" aria-live="polite">
-        <div className="subscriptions-loading-spinner" aria-hidden="true" />
-        <div className="subscriptions-loading-copy">Loading plans...</div>
-      </div>
-    );
+    return <StatusPage kicker="Subscriptions" title="Loading your plans" message="Getting your current tier and available plans." tone="loading" />;
   }
 
   const handleSelectPlan = async (plan) => {
@@ -115,7 +101,6 @@ export default function Subscriptions() {
 
     setCheckoutError("");
     setPendingPlanId(planId);
-    setPendingActionLabel("Opening Stripe...");
 
     try {
       const portalUrl = await createSubscriptionPortalSession(plan);
@@ -124,128 +109,73 @@ export default function Subscriptions() {
       setCheckoutError(error?.message || "Unable to open subscription management.");
     } finally {
       setPendingPlanId("");
-      setPendingActionLabel("");
     }
   };
 
   return (
     <div className="subscriptions-page sunset-page">
-      <div className="client-shell">
-        <header className="sunset-heading sunset-surface">
-          <div className="client-card-kicker">Your plan</div>
-          <h1>Subscriptions</h1>
-          <p>{isDemoUser ? "Demo accounts stay on their assigned plan. Subscription changes are disabled." : "Find the right tier for your applications and manage your subscription."}</p>
+      <header className="sunset-heading sunset-surface">
+        <div className="subscriptions-kicker">Plans and billing</div>
+        <h1>Subscriptions</h1>
+        <p>Review your usage, compare plans, and manage your subscription.</p>
+      </header>
+
+      {(error || checkoutError) && <section className="subscriptions-alert-stack" aria-live="polite">
+        {error && <div className="subscriptions-error" role="alert">{error}</div>}
+        {checkoutError && <div className="subscriptions-error" role="alert">{checkoutError}</div>}
+      </section>}
+
+      <section className="subscriptions-panel subscriptions-current sunset-surface" aria-labelledby="current-plan-title">
+        <div className="subscriptions-current-details">
+          <div className="subscriptions-kicker">Current subscription</div>
+          <h2 id="current-plan-title">{currentTier?.name || tierName}</h2>
+          {currentTier && <div className="subscriptions-current-price">{formatPrice(currentTier.price)}<span>/ month</span></div>}
+          <p>{isDemoUser ? "This demo uses an assigned plan. Subscription changes are disabled." : "Your current limits and usage across the platform."}</p>
+        </div>
+        <dl className="subscriptions-usage">
+          {usageMetrics.map((metric) => (
+            <div className="subscriptions-usage-item" key={metric.label} data-at-limit={metric.used > 0 && metric.used >= metric.limit}>
+              <div className="subscriptions-usage-heading"><dt>{metric.label}</dt><dd><strong>{formatLimitValue(metric.used)}</strong><span> / {formatLimitValue(metric.limit)}</span></dd></div>
+              <div className="subscriptions-usage-track" aria-hidden="true"><div style={{ width: Math.min(100, metric.used / Math.max(1, metric.limit) * 100) + "%" }} /></div>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="subscriptions-panel sunset-surface" aria-labelledby="subscription-plans-title">
+        <header className="subscriptions-section-heading">
+          <div className="subscriptions-kicker">Find your fit</div>
+          <h2 id="subscription-plans-title">Choose your plan</h2>
+          <p>Compare what is included. Review and confirm any change securely with Stripe.</p>
         </header>
-
-        {(error || checkoutError) ? (
-          <section className="subscriptions-alert-stack" aria-live="polite">
-            {error ? <div className="subscriptions-error">{error}</div> : null}
-            {checkoutError ? <div className="subscriptions-error">{checkoutError}</div> : null}
-          </section>
-        ) : null}
-
-        <section className="subscriptions-tier-grid">
-          {visibleTiers.map((plan) => {
-            const planId = String(plan?.id ?? plan?.name ?? "").trim();
-            const isPendingPlan = planId.length > 0 && planId === pendingPlanId;
-            const isCurrentPlan = plan.id === tierId;
-            const isSelectedPlan = plan.id === tierId;
-            const planPrice = Number(plan.price);
-            const isHigherTier = planPrice > currentTierPrice;
-            const isLowerTier = planPrice < currentTierPrice;
-            const canCheckoutPlan = !isSelectedPlan && String(plan?.stripePriceId ?? "").trim().length > 0;
-            const cardHoverable = !isSelectedPlan && !isDemoUser;
-            const cardClickable = canCheckoutPlan && !isDemoUser;
-            const cardActionLabel = isHigherTier ? "Upgrade plan" : isLowerTier ? "Downgrade plan" : "Select plan";
-            const downgradeConsequences = isLowerTier ? buildDowngradeConsequences(plan, usage) : [];
-            return (
-              <article
-                className={`subscriptions-tier-card sunset-surface${isCurrentPlan ? " is-current" : ""}${isLowerTier ? " is-downgrade-option" : ""}${cardHoverable ? " is-hoverable" : ""}${cardClickable ? " is-clickable" : ""}${isPendingPlan ? " is-busy" : ""}${isWorking && !isPendingPlan ? " is-blocked" : ""}`}
-                key={plan?.id || plan?.name}
-                onClick={() => handleSelectPlan(plan)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    handleSelectPlan(plan);
-                  }
-                }}
-                role={cardClickable ? "button" : "article"}
-                tabIndex={cardClickable ? 0 : -1}
-                aria-disabled={cardClickable ? isWorking : undefined}
-              >
-                <div className="subscriptions-tier-top">
-                  <div>
-                    <div className="subscriptions-tier-name-row">
-                      <h2 className="subscriptions-tier-name">{plan?.name}</h2>
-                      {isCurrentPlan ? (
-                        <>
-                          <span className="subscriptions-tier-current-badge">Current plan</span>
-                          {isDemoUser ? (
-                            <span className="subscriptions-tier-locked-badge">Locked</span>
-                          ) : null}
-                        </>
-                      ) : isPendingPlan ? (
-                        <span className="subscriptions-tier-action-badge is-busy">
-                          <span className="subscriptions-tier-action-spinner" aria-hidden="true" />
-                          {pendingActionLabel || "Opening Stripe..."}
-                        </span>
-                      ) : isLowerTier ? (
-                        <span className="subscriptions-tier-downgrade-badge">
-                          {downgradeConsequences.length > 0 ? "Cleanup warning" : "Lower tier"}
-                        </span>
-                      ) : cardClickable ? (
-                        <span className="subscriptions-tier-action-badge">
-                          {cardActionLabel}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="subscriptions-tier-price">{formatPrice(plan?.price)}</div>
-                  </div>
+        {sortedTiers.length === 0 ? <p className="subscriptions-empty">No subscription plans are available right now.</p> : (
+          <div className="subscriptions-tier-grid">
+            {sortedTiers.map((plan) => {
+              const planId = String(plan.id ?? plan.name).trim();
+              const isCurrent = plan.id === tierId;
+              const isPending = planId === pendingPlanId;
+              const isLower = Number(plan.price) < currentTierPrice;
+              const canSelect = !isCurrent && Boolean(plan.stripePriceId) && !isDemoUser;
+              const consequences = isLower ? buildDowngradeConsequences(plan, usage) : [];
+              const actionLabel = isLower ? "Downgrade to " + plan.name : "Upgrade to " + plan.name;
+              return (
+                <article className={"subscriptions-tier-card" + (isCurrent ? " is-current" : "")} key={plan.id} aria-busy={isPending}>
+                  <div className="subscriptions-tier-name-row"><h3>{plan.name}</h3>{isCurrent && <span className="subscriptions-current-badge">Current plan</span>}</div>
+                  <div className="subscriptions-tier-price">{formatPrice(plan.price)}<span>/ month</span></div>
                   <p className="subscriptions-tier-description">{buildTierDescription(plan)}</p>
-                </div>
-
-                <div className="subscriptions-tier-limits">
-                  {buildTierHighlights(plan).map((highlight) => (
-                    <div className="subscriptions-tier-limit-row" key={`${plan?.name}-${highlight.label}`}>
-                      <span className="subscriptions-tier-limit-label">{highlight.label}</span>
-                      <span className="subscriptions-tier-limit-value">{highlight.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {isLowerTier ? (
-                  <div className="subscriptions-tier-warning">
-                    {downgradeConsequences.length > 0
-                      ? `This downgrade would leave you over the new limit for ${downgradeConsequences.join(", ")}.`
-                      : "This lower tier may require cleanup if your usage later exceeds its limits."}
-                  </div>
-                ) : null}
-
-                {isCurrentPlan ? (
-                  <div className="subscriptions-tier-usage">
-                    <div className="subscriptions-tier-usage-row">
-                      <span className="subscriptions-tier-usage-label">Clients in use</span>
-                      <span className="subscriptions-tier-usage-value">{`${totalClients}/${allowedClients}`}</span>
-                    </div>
-                    <div className="subscriptions-tier-usage-row">
-                      <span className="subscriptions-tier-usage-label">Users in use</span>
-                      <span className="subscriptions-tier-usage-value">{`${totalUsers}/${allowedUsers}`}</span>
-                    </div>
-                    <div className="subscriptions-tier-usage-row">
-                      <span className="subscriptions-tier-usage-label">Scopes in use</span>
-                      <span className="subscriptions-tier-usage-value">{`${totalScopes}/${formatLimitValue(limits?.globalScopes)}`}</span>
-                    </div>
-                    <div className="subscriptions-tier-usage-row">
-                      <span className="subscriptions-tier-usage-label">Authorities in use</span>
-                      <span className="subscriptions-tier-usage-value">{`${totalAuthorities}/${formatLimitValue(limits?.globalAuthorities)}`}</span>
-                    </div>
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
-        </section>
-      </div>
+                  <dl className="subscriptions-tier-limits">
+                    {buildTierHighlights(plan).map((highlight) => <div key={highlight.label}><dt>{highlight.label}</dt><dd>{highlight.value}</dd></div>)}
+                  </dl>
+                  {consequences.length > 0 && <p className="subscriptions-tier-warning">Your current usage exceeds this plan's limits for {consequences.join(", ")}.</p>}
+                  <Button variant={isCurrent || isLower ? "secondary" : "primary"} disabled={!canSelect || isWorking} onClick={() => handleSelectPlan(plan)}>
+                    {isPending ? "Opening Stripe..." : isCurrent ? "Current plan" : isDemoUser ? "Unavailable in demo" : !plan.stripePriceId ? "Not available yet" : actionLabel}
+                  </Button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

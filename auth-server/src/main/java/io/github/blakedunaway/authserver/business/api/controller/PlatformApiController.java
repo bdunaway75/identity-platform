@@ -1,4 +1,5 @@
 package io.github.blakedunaway.authserver.business.api.controller;
+
 import io.github.blakedunaway.authserver.business.api.dto.request.ClientUserRequest;
 import io.github.blakedunaway.authserver.business.api.dto.request.RegisteredClientRequest;
 import io.github.blakedunaway.authserver.business.api.dto.response.AdminDashboardResponse;
@@ -10,7 +11,6 @@ import io.github.blakedunaway.authserver.business.api.dto.response.DemoAccessCod
 import io.github.blakedunaway.authserver.business.api.dto.response.PlatformUserDetailsReponse;
 import io.github.blakedunaway.authserver.business.api.dto.response.PlatformUserTierResponse;
 import io.github.blakedunaway.authserver.business.api.dto.response.RegisteredClientResponse;
-import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
@@ -24,7 +24,6 @@ import io.github.blakedunaway.authserver.config.redis.RedisStore;
 import io.github.blakedunaway.authserver.mapper.DemoAccessCodeMapper;
 import io.github.blakedunaway.authserver.mapper.RegisteredClientMapper;
 import io.github.blakedunaway.authserver.util.RedisUtility;
-import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -40,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.ValidationException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -72,7 +72,7 @@ public class PlatformApiController {
     private final DemoAccessCodeService demoAccessCodeService;
 
     @PostMapping("/create")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<?> createClient(@AuthenticationPrincipal final PlatformUser platformUser,
                                           @RequestBody final RegisteredClientRequest registeredClientRequest) {
         try {
@@ -125,7 +125,7 @@ public class PlatformApiController {
     }
 
     @PostMapping("/users")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<Set<ClientUserResponse>> getClientUsers(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                   @RequestBody Set<UUID> registeredClientIds) {
         return ResponseEntity.ok(userService.findClientUsersByRegisteredClientIds(
@@ -136,7 +136,7 @@ public class PlatformApiController {
     }
 
     @PatchMapping("/users/{clientUserId}")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<ClientUserResponse> updateClientUser(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                @PathVariable final UUID clientUserId,
                                                                @RequestBody final ClientUserRequest request) {
@@ -156,7 +156,7 @@ public class PlatformApiController {
     }
 
     @PostMapping("/tokens")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<Set<AuthTokenResponse>> getClientAuthTokens(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                       @RequestBody Set<UUID> registeredClientIds) {
         return ResponseEntity.ok(authTokenService.findAllByRegisteredClientIds(
@@ -167,7 +167,7 @@ public class PlatformApiController {
     }
 
     @PatchMapping("/{registeredClientId}/update")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<?> updateRegisteredClient(@AuthenticationPrincipal final PlatformUser platformUser,
                                                     @PathVariable final UUID registeredClientId,
                                                     @RequestBody final RegisteredClientRequest registeredClientRequest) {
@@ -221,7 +221,7 @@ public class PlatformApiController {
     }
 
     @PostMapping("/tokens/{authTokenId}/invalidate")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<Void> invalidateClientAuthToken(@AuthenticationPrincipal final PlatformUser platformUser,
                                                           @PathVariable final UUID authTokenId) {
         return authTokenService.invalidateByIdAndRegisteredClientIds(authTokenId, platformUser.getRegisteredClientIds())
@@ -230,11 +230,13 @@ public class PlatformApiController {
     }
 
     @PostMapping("/{registeredClientId}/tokens/invalidate")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<Integer> invalidateRegisteredClientTokens(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                     @PathVariable final UUID registeredClientId) {
         if (!platformUser.ownsRegisteredClientId(registeredClientId)) {
-            log.warn("Platform user {} attempted to invalidate tokens for unowned registered client {}.", platformUser.getEmail(), registeredClientId);
+            log.warn("Platform user {} attempted to invalidate tokens for unowned registered client {}.",
+                     platformUser.getEmail(),
+                     registeredClientId);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -242,7 +244,7 @@ public class PlatformApiController {
     }
 
     @PostMapping("/recent-user-activity")
-    @PreAuthorize("hasRole('PLATFORM_USER') and hasAuthority('PLATFORM_TIER_PAID')")
+    @PreAuthorize("hasRole('PLATFORM_USER')")
     public ResponseEntity<ClientUserActivityResponse> getRecentUserActivity(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                             @RequestBody final Set<String> clientIds) {
         final Set<String> requestedClientIds = clientIds == null ? Collections.emptySet() : clientIds;

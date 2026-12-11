@@ -162,10 +162,6 @@
 .client-select-input[data-disabled="true"] {
     cursor: not-allowed !important;
     opacity: 0.72 !important;
-    border-color: rgba(250, 204, 21, 0.18) !important;
-    background:
-        linear-gradient(180deg, rgba(71, 50, 6, 0.34), var(--surface-muted)),
-        rgba(45, 58, 85, 0.025) !important;
 }
 
 .client-select-input {

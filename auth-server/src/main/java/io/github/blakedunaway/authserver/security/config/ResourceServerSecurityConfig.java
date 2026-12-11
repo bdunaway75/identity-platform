@@ -4,7 +4,6 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.enums.MetaDataKeys;
 import io.github.blakedunaway.authserver.business.service.UserService;
 import io.github.blakedunaway.authserver.security.token.PlatformUserJwtAuthenticationToken;
-import io.github.blakedunaway.authserver.util.AuthorityUtility;
 import io.github.blakedunaway.billing.service.StripeService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -99,10 +98,6 @@ public class ResourceServerSecurityConfig {
                                   .map(String::toUpperCase)
                                   .map(SimpleGrantedAuthority::new)
                                   .forEach(authorities::add);
-            }
-            authorities.remove(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
-            if (platformUser.getTier() != null && !platformUser.getTier().isBaseTier()) {
-                authorities.add(new SimpleGrantedAuthority(AuthorityUtility.PLATFORM_TIER_PAID));
             }
             return new PlatformUserJwtAuthenticationToken(jwt, authorities, platformUser.getEmail(), platformUser);
         };

@@ -234,12 +234,40 @@ public class PlatformApiIntegrationTest {
     }
 
     @Test
+    void baseTierUserCanCreateWithinClientAllowance() throws Exception {
+        final String email = uniqueEmail("base-tier-client-slots");
+        savePlatformUser(email, "Password123!", "FREE");
+        final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"));
+        final String request = sanitizedMvcJson(platformCreateRequest(
+                uniqueClientId("base-tier-client"),
+                Set.of(ClientAuthenticationMethod.NONE),
+                Set.of(AuthorizationGrantType.AUTHORIZATION_CODE),
+                Set.of("https://example.com/callback"),
+                Set.of("read"),
+                true
+        ));
+
+        mockMvc.perform(post("/platform/api/create")
+                                .header("Authorization", token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(request))
+               .andExpect(status().isOk());
+
+        mockMvc.perform(post("/platform/api/create")
+                                .header("Authorization", token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(request))
+               .andExpect(status().isBadRequest())
+               .andExpect(jsonPath("$.message").value("Platform user tier validation failed: registered clients exceed tier allowance"));
+    }
+
+    @Test
     void platformUserCanCreateAndReadOnlyOwnedRegisteredClients() throws Exception {
         final String platformEmail = uniqueEmail("platform-clients");
         savePlatformUser(platformEmail, "Password123!");
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final String requestedClientName = uniqueClientId("confidential-owned");
         final RegisteredClientFixture ownedClient = saveRegisteredClient(
@@ -285,7 +313,7 @@ public class PlatformApiIntegrationTest {
         savePlatformUser(platformEmail, "Password123!", "BASIC");
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final String requestedClientName = uniqueClientId("created-public");
         final String redirectUri = "http://localhost:9601/callback";
@@ -352,7 +380,7 @@ public class PlatformApiIntegrationTest {
         savePlatformUser(platformEmail, "Password123!", "BASIC");
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final String requestedClientName = uniqueClientId("created-confidential");
         final String redirectUri = "http://localhost:9602/callback";
@@ -416,7 +444,7 @@ public class PlatformApiIntegrationTest {
         savePlatformUser(platformEmail, "Password123!", "BASIC");
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final String requestedClientName = uniqueClientId("created-service");
         final CreatedPlatformClient createdClient = createRegisteredClientViaPlatformApi(
@@ -462,10 +490,10 @@ public class PlatformApiIntegrationTest {
     @Test
     void platformUserCanUpdateOnlyOwnedRegisteredClient() throws Exception {
         final String platformEmail = uniqueEmail("platform-update-client");
-        savePlatformUser(platformEmail, "Password123!");
+        savePlatformUser(platformEmail, "Password123!", "FREE");
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final RegisteredClientFixture ownedClient = saveRegisteredClient(
                 registeredClientRequest(
@@ -639,7 +667,7 @@ public class PlatformApiIntegrationTest {
 
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final JsonNode clientUsers = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/users")
                                                                                       .header("Authorization", bearerToken)
@@ -701,7 +729,7 @@ public class PlatformApiIntegrationTest {
 
         final String bearerToken = bearerToken(platformEmail,
                                                PLATFORM_CLIENT_ID,
-                                               List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID"));
+                                               List.of("ROLE_PLATFORM_USER"));
 
         final MvcResult tokensResult = mockMvc.perform(post("/platform/api/tokens")
                                                                .header("Authorization", bearerToken)
@@ -773,7 +801,7 @@ public class PlatformApiIntegrationTest {
                                 .header("Authorization", bearerToken(
                                         platformEmail,
                                         PLATFORM_CLIENT_ID,
-                                        List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")
+                                        List.of("ROLE_PLATFORM_USER")
                                 )))
                .andExpect(status().isForbidden());
 
@@ -792,7 +820,7 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-admin-security");
         savePlatformUser(email, "Password123!");
         final String body = tierRequestJson("Example", 25);
-        for (final List<String> claims : List.of(List.of("ROLE_PLATFORM_USER"), List.of("PLATFORM_TIER_PAID"))) {
+        for (final List<String> claims : List.of(List.of("ROLE_PLATFORM_USER"), List.<String>of())) {
             final String token = bearerToken(email, PLATFORM_CLIENT_ID, claims);
             mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token)).andExpect(status().isForbidden());
             mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
@@ -1035,7 +1063,8 @@ public class PlatformApiIntegrationTest {
                                 .session(session)
                                 .with(csrf())
                                 .param("email", email)
-                                .param("password", password))
+                                .param("password", password)
+                                .param("confirmPassword", password))
                .andExpect(status().is3xxRedirection())
                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/two-factor/pending?")));
 

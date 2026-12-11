@@ -168,7 +168,7 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         regularResult.is(staleUser)
     }
 
-    def 'JWT conversion derives paid access from the synchronized tier instead of old claims'() {
+    def 'JWT conversion uses the synchronized user and preserves claimed authorities for every tier'() {
         given:
         def billing = Mock(StripeService)
         def currentTier = paid ? pro : starter
@@ -188,13 +188,13 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         1 * billing.synchronizeSubscriptionIfStale(staleUser) >> refreshed
         authentication.principal.is(refreshed)
         authentication.principal.tier.id == currentTier.id
-        authentication.authorities*.authority.contains('PLATFORM_TIER_PAID') == paid
+        authentication.authorities*.authority as Set == (claimedAuthorities ?: []) as Set
         authentication.authorities*.authority.contains('ROLE_PLATFORM_USER') == (claimedAuthorities != null)
 
         where:
         claimedAuthorities                          | paid
         ['ROLE_PLATFORM_USER']                      | true
-        ['ROLE_PLATFORM_USER', 'PLATFORM_TIER_PAID'] | false
+        ['ROLE_PLATFORM_USER'] | false
         null                                        | true
         null                                        | false
     }

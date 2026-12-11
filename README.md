@@ -45,7 +45,7 @@ A client user is an end user inside one registered client. Client users are tied
 That separation shows up throughout the codebase:
 
 - platform APIs live under `/platform/**`
-- admin actions require a platform role and, for paid features, a paid-tier authority
+- client management requires the platform-user role; tier quotas limit resource usage, and admin actions require the platform-admin role
 - client user lookups and token actions are filtered against the platform user's owned registered-client ids before anything is returned
 
 ### Dynamic Clients Per Platform User

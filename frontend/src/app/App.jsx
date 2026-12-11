@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Navigate, Outlet, Route, Routes, useLocation} from "react-router-dom";
+import {Route, Routes} from "react-router-dom";
 import AppShellLayout from "./layout/AppShellLayout.jsx";
 import Login from "../features/auth/pages/Login";
 import DemoAccess from "../features/auth/pages/DemoAccess";
@@ -8,7 +8,6 @@ import Logout from "../features/auth/pages/Logout";
 import RequireAuth from "../features/auth/routes/RequireAuth";
 import Home from "../features/home/pages/Home";
 import Clients from "../features/clients/pages/Clients";
-import ClientsAccessPage from "../features/clients/pages/ClientsAccessPage";
 import ClientWorkspace from "../features/clients/pages/ClientWorkspace";
 import CreateClient from "../features/clients/pages/CreateClient";
 import ClientUpdateSuccess from "../features/clients/pages/ClientUpdateSuccess";
@@ -21,7 +20,7 @@ import RoadMap from "../features/docs/pages/RoadMap.jsx";
 import Admin from "../features/admin/pages/Admin";
 
 import NonAuthPageLayout from "./layout/NonAuthPageLayout.jsx";
-import {SubscriptionProvider, useSubscription} from "../features/subscriptions/context/SubscriptionContext";
+import {SubscriptionProvider} from "../features/subscriptions/context/SubscriptionContext";
 import { userManager } from "../features/auth/services/oidc";
 import {registerAuthSessionHandlers} from "../features/auth/services/session";
 import NavBarProvider from "./context/NavBarContext.jsx";
@@ -88,33 +87,6 @@ function AdaptiveShell() {
     return <BaseAppShell/>;
 }
 
-/**
- * Prevent unpaid users from accessing privileged tabs, when an attempt is made they are redirected back to the source path.
- * @returns {JSX.Element}
- * @constructor
- */
-function ClientsRouteGate() {
-    const location = useLocation();
-    const {status, isPaid} = useSubscription();
-
-    if (status === "loading") {
-        return <ClientWorkspace/>;
-    }
-
-    if (!isPaid) {
-        if (location.pathname !== "/clients") {
-            return <Navigate
-                to="/clients"
-                replace
-            />;
-        }
-
-        return <ClientsAccessPage/>;
-    }
-
-    return <ClientWorkspace><Outlet/></ClientWorkspace>;
-}
-
 export default function App() {
     return (
         <Routes>
@@ -165,7 +137,7 @@ export default function App() {
                     />
                     <Route
                         path="/clients"
-                        element={<ClientsRouteGate/>}
+                        element={<ClientWorkspace/>}
                     >
                         <Route
                             index

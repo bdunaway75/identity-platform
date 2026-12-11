@@ -91,7 +91,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
@@ -173,6 +175,54 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
+    void platformSignupRequiresMatchingPasswordConfirmation() throws Exception {
+        final String email = uniqueEmail("confirm-platform-password");
+        for (final String confirmation : List.of("", "DifferentPassword123!")) {
+            mockMvc.perform(post("/platform/signUp").with(csrf())
+                                    .param("email", email)
+                                    .param("password", "Password123!")
+                                    .param("confirmPassword", confirmation))
+                   .andExpect(status().isOk())
+                   .andExpect(view().name("signUp"))
+                   .andExpect(model().attributeHasErrors("platformRegisterDto"));
+            assertThat(redisValues).isEmpty();
+        }
+
+        mockMvc.perform(post("/platform/signUp").with(csrf())
+                                .param("email", email)
+                                .param("password", "Password123!")
+                                .param("confirmPassword", "Password123!"))
+               .andExpect(status().is3xxRedirection())
+               .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/two-factor/pending?")));
+    }
+
+    @Test
+    void clientSignupRequiresMatchingPasswordConfirmation() throws Exception {
+        final RegisteredClientFixture client = savePublicAuthorizationCodeClient(
+                "https://example.com/callback", Set.of("openid"), true);
+        final String email = uniqueEmail("confirm-client-password");
+        for (final String confirmation : List.of("", "DifferentPassword123!")) {
+            mockMvc.perform(post("/signUp").with(csrf())
+                                    .param("clientId", client.registeredClient().getClientId())
+                                    .param("email", email)
+                                    .param("password", "Password123!")
+                                    .param("confirmPassword", confirmation))
+                   .andExpect(status().isOk())
+                   .andExpect(view().name("signUp"))
+                   .andExpect(model().attributeHasErrors("registerDto"));
+            assertThat(redisValues).isEmpty();
+        }
+
+        mockMvc.perform(post("/signUp").with(csrf())
+                                .param("clientId", client.registeredClient().getClientId())
+                                .param("email", email)
+                                .param("password", "Password123!")
+                                .param("confirmPassword", "Password123!"))
+               .andExpect(status().is3xxRedirection())
+               .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/two-factor/pending?")));
+    }
+
+    @Test
     void platformEndpointRequiresBearerToken() throws Exception {
         mockMvc.perform(get("/platform/api/dashboard"))
                .andExpect(status().isUnauthorized());
@@ -222,20 +272,20 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void platformPaidEndpointRejectsBaseTier() throws Exception {
+    void clientManagementAcceptsBaseTier() throws Exception {
         final String email = uniqueEmail("platform-no-paid");
         savePlatformUser(email, "Password123!");
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), resolvePlatformUserTier("FREE").getId());
 
         mockMvc.perform(post("/platform/api/users")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")))
+                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
-               .andExpect(status().isForbidden());
+               .andExpect(status().isOk());
     }
 
     @Test
-    void platformPaidEndpointAcceptsPaidTierWithoutStaleClaim() throws Exception {
+    void clientManagementAcceptsNonBaseTier() throws Exception {
         final String email = uniqueEmail("platform-paid-price");
         savePlatformUser(email, "Password123!");
         mockMvc.perform(post("/platform/api/users")
@@ -245,16 +295,16 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void baseFlagRemovesPaidAccessEvenWhenTierHasANonzeroPrice() throws Exception {
+    void clientManagementAccessDoesNotDependOnBaseFlagOrPrice() throws Exception {
         final String email = uniqueEmail("platform-explicit-base");
         savePlatformUser(email, "Password123!");
         final PlatformUserTierEntity base = platformUserTierJpaRepository.saveAndFlush(new PlatformUserTierEntity(
-                null, null, "Explicit base", 743, "Base flag controls access", 1, 100, 20, 20, true, null, true));
+                null, null, "Explicit base", 743, "Base tier with client allowance", 1, 100, 20, 20, true, null, true));
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), base.getTierId());
         mockMvc.perform(post("/platform/api/users")
-                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER", "PLATFORM_TIER_PAID")))
+                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test
