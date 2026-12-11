@@ -5,13 +5,13 @@ import "../styles/Login.css";
 export default function Callback() {
   useEffect(() => {
     userManager
-      .signinRedirectCallback()
-      .then(() => {
-        window.location.replace("/home");
+      .signinCallback()
+      .then((user) => {
+        if (user) window.location.replace("/home");
       })
       .catch(err => {
         console.error("OIDC callback error", err);
-        window.location.replace("/app/login");
+        if (window.self === window.top) window.location.replace("/app/login");
       });
   }, []);
 

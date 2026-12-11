@@ -25,6 +25,10 @@ import java.util.Set;
 @UtilityClass
 public class AuthenticationUtility {
 
+    public static final String FINGERPRINT_COOKIE = "__Host-fingerprint";
+
+    public static final String FINGERPRINT_CLAIM = "fingerprint";
+
     public final Set<ClientAuthenticationMethod> CONF_METHODS = Set.of(
             ClientAuthenticationMethod.CLIENT_SECRET_BASIC,
             ClientAuthenticationMethod.CLIENT_SECRET_POST,

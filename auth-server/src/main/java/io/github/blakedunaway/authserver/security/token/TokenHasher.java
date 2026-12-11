@@ -50,10 +50,11 @@ public final class TokenHasher {
     }
 
     public static String hmacCurrent(final String tokenValue) {
+        return isHmacSha256Base64Url(tokenValue) ? tokenValue : hmacRaw(tokenValue);
+    }
+
+    public static String hmacRaw(final String tokenValue) {
         try {
-            if (isHmacSha256Base64Url(tokenValue)) {
-                return tokenValue;
-            }
             final Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(currentKey());
             final byte[] digest = mac.doFinal(tokenValue.getBytes(StandardCharsets.UTF_8));

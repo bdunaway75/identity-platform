@@ -5,6 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
@@ -19,11 +21,15 @@ public class AuthorizationServerSecurityConfig {
     @Bean
     @Order(1)
     SecurityFilterChain asChain(final HttpSecurity http,
-                                @Qualifier("authorizationServerCorsConfiguration") final CorsConfiguration corsConfiguration) throws Exception {
+                                @Qualifier("authorizationServerCorsConfiguration") final CorsConfiguration corsConfiguration,
+                                @Qualifier("platformCorsConfiguration") final CorsConfiguration platformCorsConfiguration) throws Exception {
         OAuth2AuthorizationServerConfigurer as = OAuth2AuthorizationServerConfigurer.authorizationServer();
 
-        http.securityMatcher(as.getEndpointsMatcher())
-            .cors(cors -> cors.configurationSource(request -> corsConfiguration))
+        http.securityMatchers(matchers -> matchers.requestMatchers(as.getEndpointsMatcher())
+                .requestMatchers(HttpMethod.OPTIONS, "/oauth2/**", "/.well-known/**"))
+            .cors(cors -> cors.configurationSource(request ->
+                    platformCorsConfiguration.checkOrigin(request.getHeader(HttpHeaders.ORIGIN)) != null
+                    ? platformCorsConfiguration : corsConfiguration))
             .formLogin(form ->
                                form.loginPage("/platform/login")
                                    .loginProcessingUrl("/platform/login")

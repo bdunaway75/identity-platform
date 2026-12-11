@@ -4,6 +4,9 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.enums.MetaDataKeys;
 import io.github.blakedunaway.authserver.business.service.UserService;
 import io.github.blakedunaway.authserver.security.token.PlatformUserJwtAuthenticationToken;
+import io.github.blakedunaway.authserver.security.token.TokenHasher;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import io.github.blakedunaway.billing.service.StripeService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,14 +27,23 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.util.WebUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_COOKIE;
+import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_CLAIM;
 
 @Configuration
 public class ResourceServerSecurityConfig {
@@ -84,6 +96,18 @@ public class ResourceServerSecurityConfig {
         final JwtGrantedAuthoritiesConverter scopeAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
 
         return jwt -> {
+            final String fingerprint = jwt.getClaimAsString(FINGERPRINT_CLAIM);
+            final ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
+            final HttpServletRequest request = attributes.getRequest();
+            final Cookie cookie = WebUtils.getCookie(request, FINGERPRINT_COOKIE);
+            if (StringUtils.isBlank(fingerprint) || cookie == null || StringUtils.isBlank(cookie.getValue())) {
+                throw new InvalidBearerTokenException("Fingerprint is missing.");
+            }
+            final String cookieHash = TokenHasher.hmacRaw(cookie.getValue());
+            if (!MessageDigest.isEqual(fingerprint.getBytes(StandardCharsets.UTF_8), cookieHash.getBytes(StandardCharsets.UTF_8))) {
+                throw new InvalidBearerTokenException("Fingerprint does not match.");
+            }
+
             PlatformUser platformUser = userService.loadPlatformUserByEmail(jwt.getSubject());
             if (platformUser == null) {
                 throw new UsernameNotFoundException("Authenticated platform user could not be resolved.");
