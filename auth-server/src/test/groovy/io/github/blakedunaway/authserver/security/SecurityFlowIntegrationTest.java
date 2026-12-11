@@ -7,6 +7,8 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.SignedJWT;
 import com.stripe.StripeClient;
+import jakarta.servlet.http.Cookie;
+import io.github.blakedunaway.authserver.security.token.TokenHasher;
 import io.github.blakedunaway.billing.service.StripeService;
 import io.github.blakedunaway.authserver.business.api.dto.request.RegisteredClientRequest;
 import io.github.blakedunaway.authserver.business.model.Authority;
@@ -89,6 +91,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -98,6 +101,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
 public class SecurityFlowIntegrationTest {
+
+    @Test
+    void platformFrontendCanSendCredentialsToTokenEndpoint() throws Exception {
+        mockMvc.perform(options("/oauth2/token")
+                .header("Origin", "http://localhost:9999/frontend")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:9999/frontend"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    void otherClientOriginsRetainNonCredentialedTokenAccess() throws Exception {
+        mockMvc.perform(options("/oauth2/token")
+                .header("Origin", "https://another-client.example")
+                .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://another-client.example"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
 
     private static final String PLATFORM_CLIENT_ID = "identity-platform";
     private static final String FRONTEND_CLIENT_ID = "test-frontend-client";
@@ -223,6 +247,35 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
+    void platformEndpointRejectsMissingFingerprintCookie() throws Exception {
+        final String email = uniqueEmail("fingerprint-check");
+        savePlatformUser(email, "Password123!");
+        mockMvc.perform(get("/platform/api/dashboard")
+                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void platformEndpointRejectsMismatchedFingerprintCookie() throws Exception {
+        final String email = uniqueEmail("fingerprint-check");
+        savePlatformUser(email, "Password123!");
+        mockMvc.perform(get("/platform/api/dashboard")
+                .cookie(new Cookie("__Host-fingerprint", "another-browser-secret"))
+                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void platformEndpointRejectsMissingFingerprintClaim() throws Exception {
+        final String email = uniqueEmail("fingerprint-check");
+        savePlatformUser(email, "Password123!");
+        mockMvc.perform(get("/platform/api/dashboard")
+                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret"))
+                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"), false)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void platformEndpointRequiresBearerToken() throws Exception {
         mockMvc.perform(get("/platform/api/dashboard"))
                .andExpect(status().isUnauthorized());
@@ -234,7 +287,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken(email, "different-client", List.of("ROLE_PLATFORM_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, "different-client", List.of("ROLE_PLATFORM_USER"))))
                .andExpect(status().isForbidden());
     }
 
@@ -244,7 +297,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_USER"))))
                .andExpect(status().isForbidden());
     }
 
@@ -254,7 +307,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                 .andExpect(status().isOk())
                .andExpect(jsonPath("$.tier.name").value("BASIC"))
                .andExpect(jsonPath("$.demoUser").value(false));
@@ -266,7 +319,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!", true);
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                .andExpect(status().isOk())
                .andExpect(jsonPath("$.demoUser").value(true));
     }
@@ -278,7 +331,7 @@ public class SecurityFlowIntegrationTest {
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), resolvePlatformUserTier("FREE").getId());
 
         mockMvc.perform(post("/platform/api/users")
-                                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                .andExpect(status().isOk());
@@ -289,7 +342,7 @@ public class SecurityFlowIntegrationTest {
         final String email = uniqueEmail("platform-paid-price");
         savePlatformUser(email, "Password123!");
         mockMvc.perform(post("/platform/api/users")
-                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
                 .andExpect(status().isOk());
     }
@@ -302,7 +355,7 @@ public class SecurityFlowIntegrationTest {
                 null, null, "Explicit base", 743, "Base tier with client allowance", 1, 100, 20, 20, true, null, true));
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), base.getTierId());
         mockMvc.perform(post("/platform/api/users")
-                        .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
                 .andExpect(status().isOk());
     }
@@ -310,7 +363,7 @@ public class SecurityFlowIntegrationTest {
     @Test
     void platformEndpointRejectsJwtForUnknownPlatformSubject() throws Exception {
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken(uniqueEmail("missing-platform"),
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(uniqueEmail("missing-platform"),
                                                                      PLATFORM_CLIENT_ID,
                                                                      List.of("ROLE_PLATFORM_USER"))))
                .andExpect(status().isUnauthorized());
@@ -322,7 +375,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", forgedBearerToken(email,
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", forgedBearerToken(email,
                                                                            PLATFORM_CLIENT_ID,
                                                                            List.of("ROLE_PLATFORM_USER"),
                                                                            "unknown-kid-" + UUID.randomUUID(),
@@ -342,7 +395,7 @@ public class SecurityFlowIntegrationTest {
                                                       .getKid();
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", forgedBearerToken(email,
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", forgedBearerToken(email,
                                                                            PLATFORM_CLIENT_ID,
                                                                            List.of("ROLE_PLATFORM_USER"),
                                                                            trustedKid,
@@ -945,9 +998,11 @@ public class SecurityFlowIntegrationTest {
                                .build();
     }
 
-    private String bearerToken(final String subject,
-                               final String azp,
-                               final List<String> authorities) {
+    private String bearerToken(final String subject, final String azp, final List<String> authorities) {
+        return bearerToken(subject, azp, authorities, true);
+    }
+
+    private String bearerToken(final String subject, final String azp, final List<String> authorities, final boolean includeFingerprint) {
         final Instant issuedAt = Instant.now();
         final JwtClaimsSet claims = JwtClaimsSet.builder()
                                                 .subject(subject)
@@ -955,6 +1010,9 @@ public class SecurityFlowIntegrationTest {
                                                 .expiresAt(issuedAt.plus(15, ChronoUnit.MINUTES))
                                                 .claim(MetaDataKeys.AZP.getValue(), azp)
                                                 .claim("authorities", authorities)
+                                                .claims(values -> {
+                                                    if (includeFingerprint) values.put("fingerprint", TokenHasher.hmacRaw("test-browser-secret"));
+                                                })
                                                 .build();
 
         return "Bearer " + jwtEncoder.encode(JwtEncoderParameters.from(

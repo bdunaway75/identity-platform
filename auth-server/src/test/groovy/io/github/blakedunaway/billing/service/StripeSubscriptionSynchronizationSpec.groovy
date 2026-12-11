@@ -9,6 +9,13 @@ import io.github.blakedunaway.authserver.business.service.UserService
 import io.github.blakedunaway.authserver.security.config.ResourceServerSecurityConfig
 import io.github.blakedunaway.billing.model.PlatformUserTierState
 import io.github.blakedunaway.billing.model.StripeCustomer
+import io.github.blakedunaway.authserver.security.token.TokenHasher
+import jakarta.servlet.http.Cookie
+import javax.crypto.spec.SecretKeySpec
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import spock.lang.Specification
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.test.util.ReflectionTestUtils
@@ -170,10 +177,16 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
 
     def 'JWT conversion uses the synchronized user and preserves claimed authorities for every tier'() {
         given:
+        def previousKey = ReflectionTestUtils.getField(TokenHasher, 'key')
+        ReflectionTestUtils.setField(TokenHasher, 'key', new SecretKeySpec(new byte[32], 'HmacSHA256'))
+        def request = new MockHttpServletRequest()
+        request.setCookies(new Cookie('__Host-fingerprint', 'test-browser-secret'))
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, new MockHttpServletResponse()))
         def billing = Mock(StripeService)
         def currentTier = paid ? pro : starter
         def refreshed = PlatformUser.from(staleUser).tier(currentTier).subscriptionSyncedAt(Instant.now()).build()
         def jwtBuilder = Jwt.withTokenValue('token').header('alg', 'RS256').subject(staleUser.email)
+                .claim('fingerprint', TokenHasher.hmacRaw('test-browser-secret'))
         if (claimedAuthorities != null) {
             jwtBuilder.claim('authorities', claimedAuthorities)
         }
@@ -190,6 +203,10 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         authentication.principal.tier.id == currentTier.id
         authentication.authorities*.authority as Set == (claimedAuthorities ?: []) as Set
         authentication.authorities*.authority.contains('ROLE_PLATFORM_USER') == (claimedAuthorities != null)
+
+        cleanup:
+        RequestContextHolder.resetRequestAttributes()
+        ReflectionTestUtils.setField(TokenHasher, 'key', previousKey)
 
         where:
         claimedAuthorities                          | paid

@@ -1,7 +1,7 @@
 import { userManager } from "./oidc";
 
 let isRedirectingToLogout = false;
-const SESSION_PLATFORM_CACHE_KEY = "platform-api-cache";
+const PLATFORM_API_CACHE_KEY = "platform-api-cache";
 const PENDING_SUBSCRIPTION_CHECKOUT_KEY = "pending-subscription-checkout";
 
 function isAuthRoute(pathname) {
@@ -9,12 +9,12 @@ function isAuthRoute(pathname) {
 }
 
 function clearExpiredSessionArtifacts() {
-  if (typeof window === "undefined" || typeof window.sessionStorage === "undefined") {
+  if (typeof window === "undefined") {
     return;
   }
 
   try {
-    window.sessionStorage.removeItem(SESSION_PLATFORM_CACHE_KEY);
+    window.localStorage.removeItem(PLATFORM_API_CACHE_KEY);
     window.sessionStorage.removeItem(PENDING_SUBSCRIPTION_CHECKOUT_KEY);
   } catch {
     // Ignore storage cleanup failures and continue redirecting.
@@ -53,7 +53,7 @@ export async function getValidAccessToken(errorMessage) {
 }
 
 export async function authenticatedFetch(input, init) {
-  const response = await fetch(input, init);
+  const response = await fetch(input, { ...init, credentials: "include" });
 
   if (response.status === 401) {
     await forceLogoutForExpiredSession();

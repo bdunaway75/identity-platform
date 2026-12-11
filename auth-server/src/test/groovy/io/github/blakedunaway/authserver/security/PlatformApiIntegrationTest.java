@@ -1,6 +1,8 @@
 package io.github.blakedunaway.authserver.security;
 
 import com.stripe.StripeClient;
+import jakarta.servlet.http.Cookie;
+import io.github.blakedunaway.authserver.security.token.TokenHasher;
 import io.github.blakedunaway.billing.service.StripeService;
 import io.github.blakedunaway.billing.service.StripeTierSynchronizationService;
 import io.github.blakedunaway.authserver.util.RedisUtility;
@@ -248,13 +250,13 @@ public class PlatformApiIntegrationTest {
         ));
 
         mockMvc.perform(post("/platform/api/create")
-                                .header("Authorization", token)
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(request))
                .andExpect(status().isOk());
 
         mockMvc.perform(post("/platform/api/create")
-                                .header("Authorization", token)
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(request))
                .andExpect(status().isBadRequest())
@@ -291,7 +293,7 @@ public class PlatformApiIntegrationTest {
         );
 
         final JsonNode dashboard = objectMapper.readTree(mockMvc.perform(get("/platform/api/dashboard")
-                                                                                 .header("Authorization", bearerToken))
+                                                                                 .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                                                                         .andExpect(status().isOk())
                                                                         .andReturn()
                                                                         .getResponse()
@@ -364,7 +366,7 @@ public class PlatformApiIntegrationTest {
                .andExpect(jsonPath("$.token_type").value("Bearer"));
 
         final JsonNode ownedUsers = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/users")
-                                                                                     .header("Authorization", bearerToken)
+                                                                                     .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                      .contentType(MediaType.APPLICATION_JSON)
                                                                                      .content(typedRegisteredClientIdsJson(Set.of(createdClient.id()))))
                                                                             .andExpect(status().isOk())
@@ -428,7 +430,7 @@ public class PlatformApiIntegrationTest {
                .andExpect(jsonPath("$.token_type").value("Bearer"));
 
         final JsonNode ownedUsers = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/users")
-                                                                                     .header("Authorization", bearerToken)
+                                                                                     .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                      .contentType(MediaType.APPLICATION_JSON)
                                                                                      .content(typedRegisteredClientIdsJson(Set.of(createdClient.id()))))
                                                                             .andExpect(status().isOk())
@@ -478,7 +480,7 @@ public class PlatformApiIntegrationTest {
                .andExpect(jsonPath("$.token_type").value("Bearer"));
 
         final JsonNode issuedTokens = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/tokens")
-                                                                                       .header("Authorization", bearerToken)
+                                                                                       .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                        .contentType(MediaType.APPLICATION_JSON)
                                                                                        .content(typedRegisteredClientIdsJson(Set.of(createdClient.id()))))
                                                                               .andExpect(status().isOk())
@@ -529,7 +531,7 @@ public class PlatformApiIntegrationTest {
 
         final JsonNode updatedClient = objectMapper.readTree(mockMvc.perform(patch("/platform/api/{registeredClientId}/update",
                                                                                    ownedClient.registeredClient().getId())
-                                                                            .header("Authorization", bearerToken)
+                                                                            .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                             .contentType(MediaType.APPLICATION_JSON)
                                                                             .content(updateRequestJson))
                                                                    .andExpect(status().isOk())
@@ -580,7 +582,7 @@ public class PlatformApiIntegrationTest {
 
         mockMvc.perform(patch("/platform/api/{registeredClientId}/update",
                               ownedClient.registeredClient().getId())
-                                .header("Authorization", bearerToken)
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(removeAuthorityRequestJson))
                .andExpect(status().isOk());
@@ -593,7 +595,7 @@ public class PlatformApiIntegrationTest {
         assertThat(prunedClientUser.getAuthorities()).isEmpty();
 
         mockMvc.perform(patch("/platform/api/{registeredClientId}/update", foreignClient.registeredClient().getId())
-                                .header("Authorization", bearerToken)
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(updateRequestJson))
                .andExpect(status().isNotFound());
@@ -630,7 +632,7 @@ public class PlatformApiIntegrationTest {
         final String bearerToken = bearerToken(platformEmail, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"));
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .header("Authorization", bearerToken))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isOk())
                .andExpect(jsonPath("$.demoUser").value(false))
                .andExpect(jsonPath("$.totalRegisteredClients").value(2))
@@ -670,7 +672,7 @@ public class PlatformApiIntegrationTest {
                                                List.of("ROLE_PLATFORM_USER"));
 
         final JsonNode clientUsers = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/users")
-                                                                                      .header("Authorization", bearerToken)
+                                                                                      .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                       .contentType(MediaType.APPLICATION_JSON)
                                                                                       .content(typedRegisteredClientIdsJson(Set.of(
                                                                                               ownedClient.registeredClient().getId(),
@@ -732,7 +734,7 @@ public class PlatformApiIntegrationTest {
                                                List.of("ROLE_PLATFORM_USER"));
 
         final MvcResult tokensResult = mockMvc.perform(post("/platform/api/tokens")
-                                                               .header("Authorization", bearerToken)
+                                                               .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                .contentType(MediaType.APPLICATION_JSON)
                                                                .content(typedRegisteredClientIdsJson(Set.of(
                                                                        ownedClient.registeredClient().getId(),
@@ -745,7 +747,7 @@ public class PlatformApiIntegrationTest {
         final UUID ownedTokenId = UUID.fromString(tokens.get(0).get("id").asText());
 
         mockMvc.perform(post("/platform/api/tokens/{authTokenId}/invalidate", ownedTokenId)
-                                .header("Authorization", bearerToken))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isNoContent());
 
         issueClientCredentialsToken(
@@ -755,7 +757,7 @@ public class PlatformApiIntegrationTest {
         );
 
         final JsonNode updatedTokens = unwrapCollectionResponse(mockMvc.perform(post("/platform/api/tokens")
-                                                                                        .header("Authorization", bearerToken)
+                                                                                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                         .contentType(MediaType.APPLICATION_JSON)
                                                                                         .content(typedRegisteredClientIdsJson(Set.of(
                                                                                                 ownedClient.registeredClient().getId()
@@ -776,19 +778,19 @@ public class PlatformApiIntegrationTest {
         assertThat(revokedTokenCount).isEqualTo(1);
 
         mockMvc.perform(post("/platform/api/tokens/{authTokenId}/invalidate", UUID.randomUUID())
-                                .header("Authorization", bearerToken))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isNotFound());
 
         final MvcResult invalidateAllResult = mockMvc.perform(post("/platform/api/{registeredClientId}/tokens/invalidate",
                                                                    ownedClient.registeredClient().getId())
-                                                                      .header("Authorization", bearerToken))
+                                                                      .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                                                      .andExpect(status().isOk())
                                                      .andReturn();
         assertThat(Integer.parseInt(invalidateAllResult.getResponse().getContentAsString())).isGreaterThanOrEqualTo(1);
 
         mockMvc.perform(post("/platform/api/{registeredClientId}/tokens/invalidate",
                              foreignClient.registeredClient().getId())
-                                .header("Authorization", bearerToken))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isNotFound());
     }
 
@@ -798,7 +800,7 @@ public class PlatformApiIntegrationTest {
         savePlatformUser(platformEmail, "Password123!");
 
         mockMvc.perform(post("/platform/api/admin/dashboard")
-                                .header("Authorization", bearerToken(
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(
                                         platformEmail,
                                         PLATFORM_CLIENT_ID,
                                         List.of("ROLE_PLATFORM_USER")
@@ -806,7 +808,7 @@ public class PlatformApiIntegrationTest {
                .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/platform/api/admin/dashboard")
-                                .header("Authorization", bearerToken(
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(
                                         platformEmail,
                                         PLATFORM_CLIENT_ID,
                                         List.of("ROLE_PLATFORM_ADMIN")
@@ -822,12 +824,12 @@ public class PlatformApiIntegrationTest {
         final String body = tierRequestJson("Example", 25);
         for (final List<String> claims : List.of(List.of("ROLE_PLATFORM_USER"), List.<String>of())) {
             final String token = bearerToken(email, PLATFORM_CLIENT_ID, claims);
-            mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token)).andExpect(status().isForbidden());
-            mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+            mockMvc.perform(get("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                     .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
-            mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).header("Authorization", token)
+            mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                     .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
-            mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+            mockMvc.perform(post("/platform/api/admin/tiers/synchronize").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                     .andExpect(status().isForbidden());
         }
         org.mockito.Mockito.verifyNoInteractions(tierSynchronizationService);
@@ -838,7 +840,7 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-admin-create");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", 25)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("Example"))
                 .andReturn().getResponse().getContentAsString();
@@ -850,7 +852,7 @@ public class PlatformApiIntegrationTest {
                 saved.getTierPrice(), saved.getTierDescription(), saved.getAllowedNumberOfRegisteredClients(),
                 saved.getAllowedNumberOfGlobalUsers(), saved.getAllowedNumberOfGlobalScopes(), saved.getAllowedNumberOfGlobalAuthorities(), true, "prod_preserved", false));
 
-        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Updated", 30)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(30))
                 .andExpect(jsonPath("$.stripePriceId").value("price_preserved"));
@@ -863,13 +865,13 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-admin-validation");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", -1)))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + UUID.randomUUID()).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Example", 25)))
                 .andExpect(status().isNotFound());
     }
@@ -879,12 +881,12 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-admin-sync");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                 .andExpect(status().isOk());
         org.mockito.Mockito.verify(tierSynchronizationService).synchronize();
         org.mockito.Mockito.doThrow(new IllegalStateException("Unable to synchronize 1 tier(s) with Stripe."))
                 .when(tierSynchronizationService).synchronize();
-        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").header("Authorization", token))
+        mockMvc.perform(post("/platform/api/admin/tiers/synchronize").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                 .andExpect(status().isBadGateway());
     }
 
@@ -895,20 +897,20 @@ public class PlatformApiIntegrationTest {
         final String token = bearerToken(email, PLATFORM_CLIENT_ID,
                 List.of("ROLE_PLATFORM_USER", "ROLE_PLATFORM_ADMIN"));
         final String body = tierRequestJson("Inactive tier", 26).replace("\"active\":true", "\"active\":false");
-        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.active").value(false))
                 .andReturn().getResponse().getContentAsString();
         final String id = objectMapper.readTree(response).get("id").asText();
         assertThat(platformUserTierJpaRepository.findById(UUID.fromString(id)).orElseThrow().isActive()).isFalse();
-        mockMvc.perform(get("/platform/api/admin/tiers").header("Authorization", token))
+        mockMvc.perform(get("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(false)));
-        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+        mockMvc.perform(get("/platform/api/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty());
-        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Activated tier", 26)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
-        mockMvc.perform(get("/platform/api/tiers").header("Authorization", token))
+        mockMvc.perform(get("/platform/api/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')].active").value(org.hamcrest.Matchers.contains(true)));
     }
 
@@ -917,17 +919,17 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-price-unique");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        final String first = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        final String first = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("First unique price", 735)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         final String id = objectMapper.readTree(first).get("id").asText();
-        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Duplicate price", 735)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("A tier with this price already exists."));
-        mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Second unique price", 736)))
                 .andExpect(status().isCreated());
-        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Conflicting update", 736)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("A tier with this price already exists."));
         assertThat(platformUserTierJpaRepository.findById(UUID.fromString(id)).orElseThrow().getTierPrice()).isEqualTo(735);
@@ -941,7 +943,7 @@ public class PlatformApiIntegrationTest {
             savePlatformUser(email, "Password123!");
             final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
             final String body = tierRequestJson("Explicit base", 739).replace("\"baseTier\":false", "\"baseTier\":true");
-            final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+            final String response = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.baseTier").value(true))
                     .andReturn().getResponse().getContentAsString();
@@ -949,7 +951,7 @@ public class PlatformApiIntegrationTest {
             assertThat(platformUserTierJpaRepository.findById(id).orElseThrow().isBaseTier()).isTrue();
             assertThat(platformUserTierJpaRepository.findById(previousBase.getId()).orElseThrow().isBaseTier()).isFalse();
             assertThat(platformUserTierJpaRepository.findAll().stream().filter(PlatformUserTierEntity::isBaseTier).count()).isEqualTo(1);
-            mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+            mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                             .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Not a base tier", 739)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value("A base tier is required. Select another tier as base instead of clearing the current one."));
@@ -965,12 +967,12 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-base-subscribed");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Subscribed tier", 744)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         final UUID id = UUID.fromString(objectMapper.readTree(response).get("id").asText());
         when(stripeService.hasActiveSubscriptionsForTier(any(PlatformUserTier.class))).thenReturn(true);
-        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(tierRequestJson("Subscribed tier", 744).replace("\"baseTier\":false", "\"baseTier\":true")))
                 .andExpect(status().isConflict())
@@ -985,13 +987,13 @@ public class PlatformApiIntegrationTest {
         final String email = uniqueEmail("tier-base-stripe-failure");
         savePlatformUser(email, "Password123!");
         final String token = bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_ADMIN"));
-        final String response = mockMvc.perform(post("/platform/api/admin/tiers").header("Authorization", token)
+        final String response = mockMvc.perform(post("/platform/api/admin/tiers").cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(tierRequestJson("Unverified tier", 745)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         final UUID id = UUID.fromString(objectMapper.readTree(response).get("id").asText());
         when(stripeService.hasActiveSubscriptionsForTier(any(PlatformUserTier.class)))
                 .thenThrow(new com.stripe.exception.ApiConnectionException("Stripe unavailable"));
-        mockMvc.perform(put("/platform/api/admin/tiers/" + id).header("Authorization", token)
+        mockMvc.perform(put("/platform/api/admin/tiers/" + id).cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(tierRequestJson("Unverified tier", 745).replace("\"baseTier\":false", "\"baseTier\":true")))
                 .andExpect(status().isBadGateway());
@@ -1009,7 +1011,7 @@ public class PlatformApiIntegrationTest {
                                                                        final RegisteredClientRequest request)
             throws Exception {
         final JsonNode response = objectMapper.readTree(mockMvc.perform(post("/platform/api/create")
-                                                                                .header("Authorization", bearerToken)
+                                                                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken)
                                                                                 .contentType(MediaType.APPLICATION_JSON)
                                                                                 .content(sanitizedMvcJson(request)))
                                                                        .andExpect(status().isOk())
@@ -1297,6 +1299,7 @@ public class PlatformApiIntegrationTest {
                                                 .expiresAt(issuedAt.plus(15, ChronoUnit.MINUTES))
                                                 .claim(MetaDataKeys.AZP.getValue(), azp)
                                                 .claim("authorities", authorities)
+                                                .claim("fingerprint", TokenHasher.hmacRaw("test-browser-secret"))
                                                 .build();
 
         return "Bearer " + jwtEncoder.encode(JwtEncoderParameters.from(

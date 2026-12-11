@@ -5,7 +5,7 @@ const REGISTERED_CLIENT_ENDPOINTS = APP_ENDPOINTS.platform.registeredClients;
 
 const PLATFORM_API_CACHE_MS = 120_000;
 const PLATFORM_API_FAILURE_CACHE_MS = 10_000;
-const SESSION_PLATFORM_CACHE_KEY = "platform-api-cache";
+const PLATFORM_API_CACHE_KEY = "platform-api-cache";
 
 const platformApiCache = new Map();
 
@@ -13,17 +13,17 @@ async function getAccessToken(errorMessage) {
   return getValidAccessToken(errorMessage);
 }
 
-function loadSessionJson(key) {
-    const value = window.sessionStorage.getItem(key);
+function loadCacheJson(key) {
+    const value = window.localStorage.getItem(key);
     return value ? JSON.parse(value) : null;
 }
 
-function saveSessionJson(key, value) {
-    window.sessionStorage.setItem(key, JSON.stringify(value));
+function saveCacheJson(key, value) {
+    window.localStorage.setItem(key, JSON.stringify(value));
 }
 
-function removeSessionJson(key) {
-    window.sessionStorage.removeItem(key);
+function removeCacheJson(key) {
+    window.localStorage.removeItem(key);
 }
 
 function getPlatformCacheKey(name, payload = null) {
@@ -50,7 +50,7 @@ function getCachedPlatformValue(cacheKey) {
     platformApiCache.delete(cacheKey);
   }
 
-  const storedEntries = loadSessionJson(SESSION_PLATFORM_CACHE_KEY);
+  const storedEntries = loadCacheJson(PLATFORM_API_CACHE_KEY);
   const storedEntry = storedEntries?.[cacheKey];
   if (storedEntry?.kind === "success" && Date.now() - Number(storedEntry.at || 0) <= PLATFORM_API_CACHE_MS) {
     const restoredEntry = {
@@ -73,13 +73,13 @@ function cachePlatformSuccess(cacheKey, value) {
     at: timestamp,
   });
 
-  const storedEntries = loadSessionJson(SESSION_PLATFORM_CACHE_KEY) || {};
+  const storedEntries = loadCacheJson(PLATFORM_API_CACHE_KEY) || {};
   storedEntries[cacheKey] = {
     kind: "success",
     value,
     at: timestamp,
   };
-  saveSessionJson(SESSION_PLATFORM_CACHE_KEY, storedEntries);
+  saveCacheJson(PLATFORM_API_CACHE_KEY, storedEntries);
 }
 
 function cachePlatformError(cacheKey, error) {
@@ -101,11 +101,11 @@ function setPlatformPending(cacheKey, promise) {
 function clearPlatformCacheEntries(prefixes = []) {
   if (prefixes.length === 0) {
     platformApiCache.clear();
-    removeSessionJson(SESSION_PLATFORM_CACHE_KEY);
+    removeCacheJson(PLATFORM_API_CACHE_KEY);
     return;
   }
 
-  const storedEntries = loadSessionJson(SESSION_PLATFORM_CACHE_KEY) || {};
+  const storedEntries = loadCacheJson(PLATFORM_API_CACHE_KEY) || {};
   let didRemoveStoredEntry = false;
 
   for (const cacheKey of platformApiCache.keys()) {
@@ -122,7 +122,7 @@ function clearPlatformCacheEntries(prefixes = []) {
   }
 
   if (didRemoveStoredEntry) {
-    saveSessionJson(SESSION_PLATFORM_CACHE_KEY, storedEntries);
+    saveCacheJson(PLATFORM_API_CACHE_KEY, storedEntries);
   }
 }
 
