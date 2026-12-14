@@ -90,6 +90,7 @@ export default function ClientUserDetail() {
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [pendingTokenId, setPendingTokenId] = useState(null);
   const [permissionEditorOpen, setPermissionEditorOpen] = useState(false);
   const [permissionField, setPermissionField] = useState("authorities");
   const [permissionDraft, setPermissionDraft] = useState([]);
@@ -233,6 +234,7 @@ export default function ClientUserDetail() {
   };
 
   const handleSave = async () => {
+    if (isSaving || pendingTokenId !== null) return;
     setIsSaving(true);
     setSaveState("");
 
@@ -281,6 +283,9 @@ export default function ClientUserDetail() {
   };
 
   const handleInvalidateToken = async (authTokenId) => {
+    if (isSaving || pendingTokenId !== null) return;
+    setPendingTokenId(authTokenId);
+    setSaveState("");
     try {
       await invalidateRegisteredClientToken(authTokenId);
       navigate("/success", {
@@ -296,6 +301,8 @@ export default function ClientUserDetail() {
       });
     } catch (tokenError) {
       setSaveState(tokenError.message || "Unable to invalidate token.");
+    } finally {
+      setPendingTokenId(null);
     }
   };
 
@@ -452,7 +459,7 @@ export default function ClientUserDetail() {
             {saveState ? <div className="client-user-save-state">{saveState}</div> : null}
 
             <div className="client-user-actions">
-              <Button type="button" onClick={handleSave}>
+              <Button type="button" disabled={isSaving || pendingTokenId !== null} onClick={handleSave}>
                 {isSaving ? "Saving..." : "Save changes"}
               </Button>
             </div>
@@ -484,8 +491,8 @@ export default function ClientUserDetail() {
                         <div className="client-token-subject">{token.subject}</div>
                       </div>
                       {!token.revokedAt ? (
-                        <Button type="button" variant="secondary" onClick={() => handleInvalidateToken(token.id)}>
-                          Invalidate
+                        <Button type="button" variant="secondary" disabled={isSaving || pendingTokenId !== null} onClick={() => handleInvalidateToken(token.id)}>
+                          {pendingTokenId === token.id ? "Invalidating..." : "Invalidate"}
                         </Button>
                       ) : (
                         <span className="client-token-revoked">Revoked</span>
