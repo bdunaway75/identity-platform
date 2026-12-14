@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Create account</title>
     <link rel="stylesheet" href="/auth-views.css" />
+    <script src="/auth-forms.js" defer></script>
 </head>
 <body class="auth-page">
 <c:set var="isPlatformFlow" value="${not empty platformRegisterDto}" />
@@ -89,7 +90,7 @@
             </div>
 
             <div class="auth-actions">
-                <button class="auth-button" type="submit">Create account</button>
+                <button class="auth-button" type="submit" data-submitting-label="Creating account...">Create account</button>
             </div>
 
             <div class="auth-divider"></div>

@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Sign in</title>
     <link rel="stylesheet" href="/auth-views.css" />
+    <script src="/auth-forms.js" defer></script>
 </head>
 <body class="auth-page">
 <c:set var="isPlatformFlow" value="${not empty platformRegisterDto}" />
@@ -80,7 +81,7 @@
             </div>
 
             <div class="auth-actions">
-                <button class="auth-button" type="submit">Continue</button>
+                <button class="auth-button" type="submit" data-submitting-label="Signing in...">Continue</button>
             </div>
 
             <div class="auth-divider"></div>

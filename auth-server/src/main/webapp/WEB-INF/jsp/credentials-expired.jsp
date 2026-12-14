@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Update password</title>
     <link rel="stylesheet" href="/auth-views.css"/>
+    <script src="/auth-forms.js" defer></script>
 </head>
 <body class="auth-page">
 <c:set var="formAction" value="${isPlatformFlow ? '/platform/credentials-expired' : '/credentials-expired'}"/>
@@ -93,7 +94,7 @@
             </div>
 
             <div class="auth-actions">
-                <button class="auth-button" type="submit">Update password</button>
+                <button class="auth-button" type="submit" data-submitting-label="Updating password...">Update password</button>
             </div>
 
             <div class="auth-divider"></div>
