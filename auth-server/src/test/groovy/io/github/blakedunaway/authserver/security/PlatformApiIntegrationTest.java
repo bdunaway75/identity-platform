@@ -303,7 +303,6 @@ public class PlatformApiIntegrationTest {
         assertThat(registeredClients.get(0).get("id").asText()).isEqualTo(ownedClient.registeredClient().getId().toString());
         assertThat(registeredClients.get(0).get("clientSecret").isNull()).isTrue();
         assertThat(dashboard.get("totalRegisteredClients").asInt()).isEqualTo(1);
-        assertThat(dashboard.get("demoUser").asBoolean()).isFalse();
         final JsonNode clientIds = unwrapCollectionNode(dashboard.get("clientIds"));
         assertThat(clientIds).anyMatch(node -> node.asText().equals(requestedClientName));
         assertThat(clientIds).noneMatch(node -> node.asText().equals(foreignClient.registeredClient().getClientId()));
@@ -634,7 +633,6 @@ public class PlatformApiIntegrationTest {
         mockMvc.perform(get("/platform/api/dashboard")
                                 .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isOk())
-               .andExpect(jsonPath("$.demoUser").value(false))
                .andExpect(jsonPath("$.totalRegisteredClients").value(2))
                .andExpect(jsonPath("$.totalUsers").value(2));
     }
@@ -792,29 +790,6 @@ public class PlatformApiIntegrationTest {
                              foreignClient.registeredClient().getId())
                                 .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken))
                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void adminDashboardRequiresAdminRole() throws Exception {
-        final String platformEmail = uniqueEmail("platform-admin-dashboard");
-        savePlatformUser(platformEmail, "Password123!");
-
-        mockMvc.perform(post("/platform/api/admin/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(
-                                        platformEmail,
-                                        PLATFORM_CLIENT_ID,
-                                        List.of("ROLE_PLATFORM_USER")
-                                )))
-               .andExpect(status().isForbidden());
-
-        mockMvc.perform(post("/platform/api/admin/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(
-                                        platformEmail,
-                                        PLATFORM_CLIENT_ID,
-                                        List.of("ROLE_PLATFORM_ADMIN")
-                                )))
-               .andExpect(status().isOk())
-               .andExpect(jsonPath("$.demoCodes").isArray());
     }
 
     @Test

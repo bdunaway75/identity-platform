@@ -57,10 +57,10 @@ WHERE client.client_id = 'identity-platform'
 -- Verified local account: local@example.com / LocalDev123!
 INSERT INTO auth.platform_user
     (id, email, password_hash, is_verified, is_locked, is_expired,
-     is_credentials_expired, is_demo_user, created_at, updated_at, user_attributes)
+     is_credentials_expired, created_at, updated_at, user_attributes)
 SELECT UUID(), 'local@example.com',
        '$argon2id$v=19$m=65536,t=2,p=1$7uRc/StpT+KI7AMnn6xzJA$Mr4PLCpQomDk7YspvIybs6+7nUWlX2TY0sPq3698b44',
-       TRUE, FALSE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
+       TRUE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'local@example.com');
 
@@ -83,10 +83,10 @@ WHERE client.client_id = 'identity-platform'
 
 INSERT INTO auth.platform_user
     (id, email, password_hash, is_verified, is_locked, is_expired,
-     is_credentials_expired, is_demo_user, created_at, updated_at, user_attributes)
+     is_credentials_expired, created_at, updated_at, user_attributes)
 SELECT UUID(), 'admin@example.com',
        '$argon2id$v=19$m=65536,t=2,p=1$7uRc/StpT+KI7AMnn6xzJA$Mr4PLCpQomDk7YspvIybs6+7nUWlX2TY0sPq3698b44',
-       TRUE, FALSE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
+       TRUE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'admin@example.com');
 

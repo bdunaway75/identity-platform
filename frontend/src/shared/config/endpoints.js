@@ -18,7 +18,6 @@ export const APP_ENDPOINTS = {
     postLogoutRedirectUri: `${frontendOrigin}/app/login`,
   },
   platform: {
-    demoAccessCode: `${platformBaseEndpoint}/demo-access-code`,
     subscriptionPortal: `${platformBaseEndpoint}/subscription/portal`,
     adminTiers: `${registeredClientBaseEndpoint}/admin/tiers`,
     registeredClients: {
@@ -29,11 +28,6 @@ export const APP_ENDPOINTS = {
       dashboard: `${registeredClientBaseEndpoint}/dashboard`,
       tiers: `${registeredClientBaseEndpoint}/tiers`,
       recentActivity: `${registeredClientBaseEndpoint}/recent-user-activity`,
-      adminDashboard: `${registeredClientBaseEndpoint}/admin/dashboard`,
     },
   },
-};
-
-export const APP_FLAGS = {
-  betaMode: false,
 };

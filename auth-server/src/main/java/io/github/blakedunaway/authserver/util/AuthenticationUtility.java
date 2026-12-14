@@ -1,9 +1,5 @@
 package io.github.blakedunaway.authserver.util;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.experimental.UtilityClass;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.authentication.AccountExpiredException;
@@ -47,11 +43,6 @@ public class AuthenticationUtility {
             AuthorizationGrantType.TOKEN_EXCHANGE
     );
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-            .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true);
-
     public static boolean declaredConfidential(final Set<String> methods) {
         return methods != null
                && methods.stream()
@@ -59,16 +50,13 @@ public class AuthenticationUtility {
                          .anyMatch(CONF_METHODS::contains);
     }
 
+    @SuppressWarnings("unchecked")
     public static Map<String, Object> parseJsonKeyWithJsonMapValue(final String key, final Map<String, Object> jsonMap) {
         if (jsonMap == null || jsonMap.isEmpty() || key == null) {
             return new HashMap<>();
         }
-        try {
-            final Map<String, Object> results = MAPPER.convertValue(jsonMap.get(key), new TypeReference<>() {});
-            return results == null ? new HashMap<>() : results;
-        } catch (final Exception e) {
-            return new HashMap<>();
-        }
+        final Map<String, Object> value = (Map<String, Object>) jsonMap.get(key);
+        return value == null ? new HashMap<>() : value;
     }
 
     public static boolean isArgon2Hash(final String value) {

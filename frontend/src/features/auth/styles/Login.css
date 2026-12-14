@@ -70,20 +70,6 @@ body.login-page-theme::after { display: none; }
 }
 .login-card p { margin-bottom: 1.75rem; color: var(--text-muted); font-size: 0.9rem; line-height: 1.65; }
 .login-copy, .logout-copy, .callback-copy { text-align: center; }
-.login-form { display: grid; gap: 0.8rem; }
-.login-label { color: var(--text-main); font-size: 0.85rem; font-weight: 600; }
-.login-input {
-  width: 100%;
-  min-height: 2.9rem;
-  padding: 0.8rem 0.95rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: #ffffff;
-  color: var(--text-main);
-  font-size: 0.95rem;
-}
-.login-input::placeholder { color: #8590a3; }
-.login-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99, 91, 219, 0.12); }
 .login-button {
   display: inline-flex;
   align-items: center;
@@ -108,15 +94,12 @@ body.login-page-theme::after { display: none; }
 .login-button:disabled { opacity: 0.6; cursor: not-allowed; }
 .login-home-button { margin-top: 0.75rem; }
 .login-footer { margin-top: 1.75rem; text-align: center; color: var(--text-muted); font-size: 0.75rem; line-height: 1.7; }
-.login-footer a, .login-secondary-link { color: var(--accent); text-decoration: none; }
-.login-footer a:hover, .login-secondary-link:hover { text-decoration: underline; }
-.login-secondary-actions { margin-top: 1.25rem; text-align: center; }
-.login-secondary-link { font-size: 0.85rem; }
+.login-footer a { color: var(--accent); text-decoration: none; }
+.login-footer a:hover { text-decoration: underline; }
 .logout-status, .callback-status { margin-top: 1.25rem; display: flex; align-items: center; justify-content: center; gap: 0.75rem; color: var(--text-muted); font-size: 0.9rem; }
 .callback-spinner, .logout-spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #e5e1fa; border-top-color: var(--accent); animation: login-status-spin 0.9s linear infinite; }
 @keyframes login-status-spin { to { transform: rotate(360deg); } }
 @media (max-width: 640px) {
   .login-card { padding: 2rem 1.5rem; }
-  .login-input { font-size: 16px; }
   .login-root::before { inset-inline: -45%; height: 42%; }
 }

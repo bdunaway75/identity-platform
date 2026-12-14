@@ -19,8 +19,8 @@ export type RegisteredClientResponseLike = Partial<Omit<RegisteredClientDto, "to
     id?: string | null;
     clientId?: string | null;
     clientSecret?: string | null;
-    clientSettings?: (Partial<RegisteredClientClientSettings> & Record<string, unknown>) | Record<string, unknown>;
-    tokenSettings?: (Partial<RegisteredClientTokenSettings> & Record<string, unknown>) | Record<string, unknown>;
+    clientSettings?: Record<string, unknown>;
+    tokenSettings?: Record<string, unknown>;
 };
 
 export type RegisteredClientApiPayload = {

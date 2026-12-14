@@ -66,7 +66,6 @@ public class ResourceServerSecurityConfig {
                                                                 "/platform/subscription/checkout-return",
                                                                 "/platform/subscription/portal-return",
                                                                 "/platform/signUp",
-                                                                "/platform/demo-access-code/**",
                                                                 "/platform/credentials-expired",
                                                                 "/platform/subscription/subscription-events",
                                                                 "/platform/subscription/billing-webhook")

@@ -22,13 +22,11 @@ import io.github.blakedunaway.authserver.business.service.EmailService;
 import io.github.blakedunaway.authserver.business.service.UserService;
 import io.github.blakedunaway.config.Application;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
-import io.github.blakedunaway.authserver.integration.entity.DemoAccessCodeEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientScopeEntity;
 import io.github.blakedunaway.authserver.integration.repository.gateway.SigningKeyRepository;
-import io.github.blakedunaway.authserver.integration.repository.jpa.DemoAccessCodeJpaRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.PlatformUserJpaRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.PlatformUserTierJpaRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.RegisterClientJpaRepository;
@@ -150,9 +148,6 @@ public class SecurityFlowIntegrationTest {
 
     @Autowired
     private PlatformUserJpaRepository platformUserJpaRepository;
-
-    @Autowired
-    private DemoAccessCodeJpaRepository demoAccessCodeJpaRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -309,19 +304,7 @@ public class SecurityFlowIntegrationTest {
         mockMvc.perform(get("/platform/api/dashboard")
                                 .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                 .andExpect(status().isOk())
-               .andExpect(jsonPath("$.tier.name").value("BASIC"))
-               .andExpect(jsonPath("$.demoUser").value(false));
-    }
-
-    @Test
-    void platformDashboardMarksDemoUsers() throws Exception {
-        final String email = uniqueEmail("platform-demo-dashboard");
-        savePlatformUser(email, "Password123!", true);
-
-        mockMvc.perform(get("/platform/api/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
-               .andExpect(status().isOk())
-               .andExpect(jsonPath("$.demoUser").value(true));
+               .andExpect(jsonPath("$.tier.name").value("BASIC"));
     }
 
     @Test
@@ -560,61 +543,6 @@ public class SecurityFlowIntegrationTest {
         );
 
         assertThat(authorizationCode).isNotBlank();
-    }
-
-    @Test
-    @Transactional
-    void demoAccessCodeAuthorizationFlowSucceeds() throws Exception {
-        final String email = uniqueEmail("platform-demo");
-        final String demoCode = "DEMO" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
-        final String redirectUri = "http://localhost:9999/frontend/callback";
-        final String codeVerifier = "demo-verifier-12345678901234567890123456789012345678901234567890";
-        savePlatformUser(email, "Password123!", true);
-        final PlatformUserEntity platformUserEntity = platformUserJpaRepository.findByEmailIgnoreCase(email).orElseThrow();
-        demoAccessCodeJpaRepository.save(new DemoAccessCodeEntity(
-                null,
-                demoCode,
-                platformUserEntity,
-                1,
-                0
-        ));
-
-        final MultiValueMap<String, String> authorizeParams = new LinkedMultiValueMap<>();
-        authorizeParams.add("response_type", "code");
-        authorizeParams.add("client_id", FRONTEND_CLIENT_ID);
-        authorizeParams.add("redirect_uri", redirectUri);
-        authorizeParams.add("scope", "openid");
-        authorizeParams.add("state", UUID.randomUUID().toString());
-        authorizeParams.add(MetaDataKeys.CODE_CHALLENGE.getValue(), sha256Base64Url(codeVerifier));
-        authorizeParams.add(MetaDataKeys.CODE_CHALLENGE_METHOD.getValue(), "S256");
-
-        final MvcResult demoRedirect = mockMvc.perform(post("/platform/demo-access-code")
-                                                               .with(csrf())
-                                                               .params(authorizeParams)
-                                                               .param("code", demoCode))
-                                              .andExpect(status().is3xxRedirection())
-                                              .andReturn();
-
-        final MockHttpSession session = (MockHttpSession) demoRedirect.getRequest().getSession(false);
-        final UriComponents authorizeUri = UriComponentsBuilder.fromUriString(demoRedirect.getResponse().getHeader("Location"))
-                                                               .build();
-
-        final MvcResult callbackRedirect = mockMvc.perform(get(authorizeUri.getPath())
-                                                                   .session(session)
-                                                                   .queryParams(authorizeUri.getQueryParams()))
-                                                  .andExpect(status().is3xxRedirection())
-                                                  .andReturn();
-
-        final UriComponents callbackUri = UriComponentsBuilder.fromUriString(callbackRedirect.getResponse().getHeader("Location"))
-                                                             .build();
-        final String authorizationCode = callbackUri.getQueryParams().getFirst(MetaDataKeys.CODE.getValue());
-
-        assertThat(authorizationCode).isNotBlank();
-        assertThat(demoAccessCodeJpaRepository.findByAccessCode(demoCode))
-                .isPresent()
-                .get()
-                .extracting(DemoAccessCodeEntity::getUseCount)
-                .isEqualTo(1);
     }
 
     @Test
@@ -906,12 +834,6 @@ public class SecurityFlowIntegrationTest {
 
     private void savePlatformUser(final String email,
                                   final String rawPassword) {
-        savePlatformUser(email, rawPassword, false);
-    }
-
-    private void savePlatformUser(final String email,
-                                  final String rawPassword,
-                                  final boolean isDemoUser) {
         ensureFrontendClientExists();
         final PlatformUser platformUser = PlatformUser.from(email)
                                                       .email(email)
@@ -925,7 +847,6 @@ public class SecurityFlowIntegrationTest {
                                                       .locked(false)
                                                       .expired(false)
                                                       .credentialsExpired(false)
-                                                      .isDemoUser(isDemoUser)
                                                       .build();
         userService.savePlatformUser(platformUser);
     }

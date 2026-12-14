@@ -1,7 +1,6 @@
 import { KeyRound, LayoutDashboard, LockKeyhole, Network, ShieldCheck, UserPlus } from "lucide-react";
 import "../../clients/styles/Clients.css";
 import "../styles/Home.css";
-import { Link, useSearchParams } from "react-router-dom";
 
 const trustPillars = [
   {
@@ -66,17 +65,7 @@ const reassuranceSections = [
   },
 ];
 
-function normalizeDemoCode(value) {
-  return String(value ?? "").trim();
-}
-
-function resolveProvidedDemoCode(searchParams) {
-  return normalizeDemoCode(searchParams.get("code") ?? searchParams.get("number"));
-}
-
 export default function Welcome() {
-  const [searchParams] = useSearchParams();
-  const providedDemoCode = resolveProvidedDemoCode(searchParams);
 
   return (
     <div className="clients-page dashboard-page dashboard-sunset sunset-page welcome-page">
@@ -91,23 +80,6 @@ export default function Welcome() {
             </div>
           </div>
         </div>
-
-        {providedDemoCode ? (
-          <section className="welcome-demo-code-card">
-            <div>
-              <div className="welcome-demo-code-kicker">Demo code provided</div>
-              <div className="welcome-demo-code-copy">
-                You have been provided a demo access code. Continue to demo access when you are ready.
-              </div>
-            </div>
-            <Link
-              className="welcome-demo-code-button"
-              to={`/demo-access?code=${encodeURIComponent(providedDemoCode)}`}
-            >
-              Use demo code
-            </Link>
-          </section>
-        ) : null}
 
         <div className="dashboard-layout">
           <section className="client-card client-card-primary welcome-hero-card sunset-surface">

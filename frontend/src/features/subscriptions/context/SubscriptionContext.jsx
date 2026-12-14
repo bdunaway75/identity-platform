@@ -10,7 +10,6 @@ const DEFAULT_SUBSCRIPTION_SNAPSHOT = Object.freeze({
                                                         baseTier: true,
                                                         source: "unknown",
                                                         tiers: [],
-                                                        isDemoUser: false,
                                                         isAdmin: false,
                                                         allowedNumberOfRegisteredClients: 0,
                                                         allowedNumberOfGlobalUsers: 0,
@@ -130,7 +129,6 @@ export function SubscriptionProvider({children}) {
         tierName: subscriptionSnapshot.tierName,
         tierId: subscriptionSnapshot.tierId,
         tiers: subscriptionSnapshot.tiers,
-        isDemoUser: subscriptionSnapshot.isDemoUser,
         isAdmin: subscriptionSnapshot.isAdmin,
         limits: {
             registeredClients: subscriptionSnapshot.allowedNumberOfRegisteredClients,

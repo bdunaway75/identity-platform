@@ -7,17 +7,6 @@ export const DEFAULT_TIER = "free";
 const PENDING_SUBSCRIPTION_CHECKOUT_KEY = "pending-subscription-checkout";
 const SUBSCRIPTION_SUCCESS_CACHE_MS = 120_000;
 const SUBSCRIPTION_FAILURE_CACHE_MS = 10_000;
-const TIER_LIMITS_BY_KEY = {
-  free: {
-    allowedNumberOfRegisteredClients: 0,
-    allowedNumberOfGlobalUsers: 0,
-  },
-  paid: {
-    allowedNumberOfRegisteredClients: 5,
-    allowedNumberOfGlobalUsers: 500,
-  },
-};
-
 async function readErrorMessage(response, fallbackMessage) {
   const rawBody = (await response.text()).trim();
   if (!rawBody) {
@@ -42,10 +31,6 @@ let cachedTierError = null;
 let cachedTierErrorAt = 0;
 let inFlightTierRequest = null;
 
-function getTierLimitsByKey(tierKey) {
-  return TIER_LIMITS_BY_KEY[tierKey] || TIER_LIMITS_BY_KEY[DEFAULT_TIER];
-}
-
 function normalizeTierKey(value) {
   return String(value ?? "").trim().toLowerCase();
 }
@@ -57,7 +42,6 @@ function buildSubscriptionSnapshot({
   baseTier,
   source,
   tiers,
-  isDemoUser,
   isAdmin,
   allowedNumberOfRegisteredClients,
   allowedNumberOfGlobalUsers,
@@ -75,8 +59,7 @@ function buildSubscriptionSnapshot({
     tierId,
     baseTier,
     source,
-    tiers: Array.isArray(tiers) ? tiers : [],
-    isDemoUser: Boolean(isDemoUser),
+    tiers,
     isAdmin: Boolean(isAdmin),
     allowedNumberOfRegisteredClients: allowedNumberOfRegisteredClients,
     allowedNumberOfGlobalUsers: allowedNumberOfGlobalUsers,
@@ -93,8 +76,7 @@ function buildSubscriptionSnapshot({
 function buildSubscriptionFromDashboardAndTiers(dashboardPayload, tiersPayload) {
   const dashboardTier = dashboardPayload?.tier;
   const tierKey = normalizeTierKey(dashboardTier?.name || DEFAULT_TIER);
-  const tiers = Array.isArray(tiersPayload) ? tiersPayload : [];
-  const fallbackLimits = getTierLimitsByKey(tierKey);
+  const tiers = tiersPayload;
   const matchingTier = tiers.find((tier) => tier.id === dashboardTier?.id);
   const currentTier = matchingTier ?? dashboardTier ?? null;
   const snapshotTiers = currentTier && !matchingTier
@@ -108,12 +90,9 @@ function buildSubscriptionFromDashboardAndTiers(dashboardPayload, tiersPayload) 
     baseTier: currentTier?.baseTier ?? true,
     source: matchingTier ? "tiers" : "dashboard",
     tiers: snapshotTiers,
-    isDemoUser: Boolean(dashboardPayload?.isDemoUser),
     isAdmin: Boolean(dashboardPayload?.isAdmin),
-    allowedNumberOfRegisteredClients: currentTier?.allowedNumberOfRegisteredClients ??
-      fallbackLimits.allowedNumberOfRegisteredClients,
-    allowedNumberOfGlobalUsers: currentTier?.allowedNumberOfGlobalUsers ??
-      fallbackLimits.allowedNumberOfGlobalUsers,
+    allowedNumberOfRegisteredClients: currentTier?.allowedNumberOfRegisteredClients ?? 0,
+    allowedNumberOfGlobalUsers: currentTier?.allowedNumberOfGlobalUsers ?? 0,
     allowedNumberOfGlobalScopes: currentTier?.allowedNumberOfGlobalScopes ?? 0,
     allowedNumberOfGlobalAuthorities: currentTier?.allowedNumberOfGlobalAuthorities ?? 0,
     totalRegisteredClients: dashboardPayload?.totalRegisteredClients,

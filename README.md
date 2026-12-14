@@ -118,7 +118,7 @@ Platform users carry a tier model with allowances for:
 
 The frontend surfaces those limits as usage cards and plan screens. The backend validates them before client creation or client updates are allowed to go through, so plan enforcement does not depend on browser-side checks.
 
-Billing is Stripe-backed, with checkout, plan changes, webhook sync, and pinned demo tiers handled in the same flow.
+Billing is Stripe-backed, with checkout, plan changes, and webhook sync handled in the same flow.
 
 ## Current Direction
 

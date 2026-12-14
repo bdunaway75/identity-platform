@@ -11,7 +11,7 @@ async function readTierError(response: Response, fallback: string): Promise<stri
     }
     try {
         const parsed = JSON.parse(body);
-        return parsed.message || parsed.detail || parsed.error || fallback;
+        return parsed.message || fallback;
     } catch {
         return body;
     }

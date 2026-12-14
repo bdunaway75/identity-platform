@@ -15,7 +15,7 @@ import "../styles/Clients.css";
 import "../styles/ClientUserDetail.css";
 
 function normalizeArray(value) {
-  return Array.isArray(value) ? value : [];
+  return value ?? [];
 }
 
 function sanitizeTagValues(values) {
@@ -52,12 +52,8 @@ function formatTimestamp(value) {
 }
 
 function isClientUserActive(user) {
-  if (!user || typeof user !== "object") {
+  if (!user) {
     return false;
-  }
-
-  if (typeof user.active === "boolean") {
-    return user.active;
   }
 
   return !user.locked && !user.expired && !user.credentialsExpired;

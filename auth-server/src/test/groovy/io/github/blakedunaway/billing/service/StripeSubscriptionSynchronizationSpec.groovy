@@ -160,19 +160,14 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         result.is(refreshed)
     }
 
-    def 'demo users and users without a Stripe customer never query Stripe'() {
-        given:
-        def demo = PlatformUser.from(staleUser).isDemoUser(true).build()
-
+    def 'users without a Stripe customer never query Stripe'() {
         when:
-        def demoResult = stripe.synchronizeSubscriptionIfStale(demo)
-        def regularResult = stripe.synchronizeSubscriptionIfStale(staleUser)
+        def result = stripe.synchronizeSubscriptionIfStale(staleUser)
 
         then:
         1 * customers.findByPlatformUserId(userId) >> null
         0 * stripe.findActiveSubscriptionsByCustomerId(_)
-        demoResult.is(demo)
-        regularResult.is(staleUser)
+        result.is(staleUser)
     }
 
     def 'JWT conversion uses the synchronized user and preserves claimed authorities for every tier'() {

@@ -35,9 +35,6 @@ public class PlatformUserSubscriptionController {
     @PostMapping("/portal")
     public ResponseEntity<String> createSubscriptionPortalSession(@AuthenticationPrincipal final PlatformUser platformUser,
                                                                   @NotBlank @RequestBody final String stripePriceId) throws StripeException {
-        if (platformUser.isDemoUser()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Subscription changes are disabled for demo accounts.");
-        }
         try {
             final com.stripe.model.billingportal.Session session = stripeService.createSubscriptionPortalSession(platformUser, stripePriceId);
             return ResponseEntity.ok(session.getUrl());

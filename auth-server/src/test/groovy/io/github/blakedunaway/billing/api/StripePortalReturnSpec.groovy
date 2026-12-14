@@ -75,15 +75,4 @@ class StripePortalReturnSpec extends Specification {
         0 * stripe._
     }
 
-    def 'demo accounts cannot open the billing portal'() {
-        given:
-        def demoUser = PlatformUser.from(UUID.randomUUID()).email('demo@example.com').passwordHash('$argon2-test').isDemoUser(true).build()
-
-        when:
-        def response = controller.createSubscriptionPortalSession(demoUser, 'price_pro')
-
-        then:
-        response.statusCode.value() == 403
-        0 * stripe._
-    }
 }

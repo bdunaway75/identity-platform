@@ -2,7 +2,6 @@ import {useEffect, useState} from "react";
 import {Route, Routes} from "react-router-dom";
 import AppShellLayout from "./layout/AppShellLayout.jsx";
 import Login from "../features/auth/pages/Login";
-import DemoAccess from "../features/auth/pages/DemoAccess";
 import Callback from "../features/auth/pages/Callback";
 import Logout from "../features/auth/pages/Logout";
 import RequireAuth from "../features/auth/routes/RequireAuth";
@@ -94,10 +93,6 @@ export default function App() {
                 <Route
                     path="/app/login"
                     element={<Login/>}
-                />
-                <Route
-                    path="/demo-access"
-                    element={<DemoAccess/>}
                 />
                 <Route
                     path="/callback"

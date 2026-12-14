@@ -31,9 +31,6 @@ public class RegisteredClientSettingsValidator {
             }
         }
 
-        validateNumber(map, "accessTokenTimeToLiveMinutes");
-        validateNumber(map, "refreshTokenTimeToLiveMinutes");
-        validateNumber(map, "authorizationCodeTimeToLiveMinutes");
         validateBoolean(map, "reuseRefreshTokens");
     }
 
@@ -50,22 +47,6 @@ public class RegisteredClientSettingsValidator {
 
         validateBoolean(map, REQUIRE_PROOF_KEY);
         validateBoolean(map, REQUIRE_AUTHORIZATION_CONSENT);
-    }
-
-    private static void validateNumber(final Map<String, Object> map, final String key) {
-        final Object value = map.get(key);
-        if (value == null) {
-            return;
-        }
-
-        if (!(value instanceof Number)) {
-            throw new IllegalArgumentException(key + " must be a number");
-        }
-
-        final long val = ((Number) value).longValue();
-        if (val <= 0) {
-            throw new IllegalArgumentException(key + " must be > 0");
-        }
     }
 
     private static void validateBoolean(final Map<String, Object> map, final String key) {
