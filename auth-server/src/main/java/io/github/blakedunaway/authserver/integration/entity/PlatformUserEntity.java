@@ -42,7 +42,6 @@ public class PlatformUserEntity extends AbstractUserEntity {
     public PlatformUserEntity(
             final UUID userId,
             final Set<RegisteredClientEntity> registeredClients,
-            final boolean isDemoUser,
             final String email,
             final String passwordHash,
             final boolean isVerified,
@@ -68,7 +67,6 @@ public class PlatformUserEntity extends AbstractUserEntity {
                 credentialsExpired
         );
         this.registeredClients = registeredClients;
-        this.isDemoUser = isDemoUser;
     }
 
     @ManyToMany(fetch = FetchType.EAGER)
@@ -86,7 +84,5 @@ public class PlatformUserEntity extends AbstractUserEntity {
     @Column(name = "subscription_synced_at")
     private Instant subscriptionSyncedAt;
 
-    @Column(name = "is_demo_user")
-    private boolean isDemoUser = false;
 
 }

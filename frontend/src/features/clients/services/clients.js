@@ -32,7 +32,7 @@ async function readClientErrorMessage(response, fallback) {
   if (contentType.includes("application/json")) {
     try {
       const body = await response.json();
-      return formatClientValidationMessage(body?.message ?? body?.error ?? body?.errors, fallback);
+      return formatClientValidationMessage(body.message, fallback);
     } catch {
       return fallback;
     }
@@ -41,21 +41,8 @@ async function readClientErrorMessage(response, fallback) {
   return formatClientValidationMessage(await response.text(), fallback);
 }
 
-function toDurationString(value) {
-  if (value == null) {
-    return undefined;
-  }
-
-  const normalized = String(value).trim();
-  if (!normalized) {
-    return undefined;
-  }
-
-  if (/^P(T.*)?$/i.test(normalized)) {
-    return normalized.toUpperCase();
-  }
-
-  return `PT${normalized}M`;
+function toDurationString(minutes) {
+  return `PT${minutes}M`;
 }
 
 function serializeClientSettings(clientSettings) {
@@ -67,10 +54,10 @@ function serializeClientSettings(clientSettings) {
 
 function serializeTokenSettings(tokenSettings) {
   return {
-    accessTokenTimeToLive: toDurationString(tokenSettings?.accessTokenTimeToLive ?? tokenSettings?.accessTokenTimeToLiveMinutes),
-    refreshTokenTimeToLive: toDurationString(tokenSettings?.refreshTokenTimeToLive ?? tokenSettings?.refreshTokenTimeToLiveMinutes),
+    accessTokenTimeToLive: toDurationString(tokenSettings.accessTokenTimeToLive),
+    refreshTokenTimeToLive: toDurationString(tokenSettings.refreshTokenTimeToLive),
     authorizationCodeTimeToLive: toDurationString(
-      tokenSettings?.authorizationCodeTimeToLive ?? tokenSettings?.authorizationCodeTimeToLiveMinutes
+      tokenSettings.authorizationCodeTimeToLive
     ),
     reuseRefreshTokens: Boolean(tokenSettings?.reuseRefreshTokens),
   };

@@ -29,7 +29,6 @@ public class PlatformUser extends AbstractUser {
 
     private Instant subscriptionSyncedAt;
 
-    private boolean isDemoUser;
 
     public static PlatformUserBuilder from(final PlatformUser platformUser) {
         return new PlatformUserBuilder().from(platformUser);
@@ -52,8 +51,7 @@ public class PlatformUser extends AbstractUser {
                            .credentialsExpired(false)
                            .verified(true)
                            .userAttributes(Collections.emptyMap())
-                           .passwordHash(passwordHash)
-                           .isDemoUser(false);
+                           .passwordHash(passwordHash);
     }
 
     public Set<UUID> registeredClientIdsOrEmpty() {
@@ -201,7 +199,6 @@ public class PlatformUser extends AbstractUser {
 
         private Instant subscriptionSyncedAt;
 
-        private boolean isDemoUser;
 
         @Override
         protected PlatformUserBuilder self() {
@@ -215,7 +212,6 @@ public class PlatformUser extends AbstractUser {
                                        : new HashSet<>(user.getRegisteredClientIds());
             this.tier = user.getTier();
             this.subscriptionSyncedAt = user.getSubscriptionSyncedAt();
-            this.isDemoUser = user.isDemoUser();
             return this;
         }
 
@@ -241,11 +237,6 @@ public class PlatformUser extends AbstractUser {
             return this;
         }
 
-        public PlatformUserBuilder isDemoUser(final boolean isDemoUser) {
-            this.isDemoUser = isDemoUser;
-            return this;
-        }
-
         public PlatformUserBuilder registeredClientIds(final Consumer<Set<UUID>> registeredClientIdsConsumer) {
             if (this.registeredClientIds == null) {
                 this.registeredClientIds = new HashSet<>();
@@ -263,7 +254,6 @@ public class PlatformUser extends AbstractUser {
                                                : Set.copyOf(this.registeredClientIds);
             platformUser.tier = this.tier;
             platformUser.subscriptionSyncedAt = this.subscriptionSyncedAt;
-            platformUser.isDemoUser = this.isDemoUser;
             return platformUser;
         }
 

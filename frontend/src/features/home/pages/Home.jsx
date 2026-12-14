@@ -11,7 +11,7 @@ import "../../clients/styles/Clients.css";
 import "../styles/Home.css";
 
 function normalizeArray(value) {
-  return Array.isArray(value) ? value : [];
+  return value ?? [];
 }
 
 function clampPercentage(value) {

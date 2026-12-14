@@ -3,9 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ClientCreationFlow from "../components/ClientCreationFlow";
 import { createRegisteredClient } from "../types/RegisteredClientDto";
 import type {
-  RegisteredClientClientSettings,
   RegisteredClientDto,
-  RegisteredClientTokenSettings,
 } from "../types/RegisteredClientDto";
 import type {
   RegisteredClientApiPayload,
@@ -190,34 +188,12 @@ function sanitizeRoleValues(values: string[] | null | undefined): string[] {
 }
 
 function normalizeArray<T>(value: T[] | null | undefined): T[] {
-  return Array.isArray(value) ? value : [];
+  return value ?? [];
 }
 
-function toBoolean(value: unknown, fallback = false): boolean {
-  return typeof value === "boolean" ? value : fallback;
-}
-
-function toStringNumber(value: unknown, fallback: string): string {
-  const parsed = Number.parseInt(String(value ?? ""), 10);
-  return Number.isFinite(parsed) ? String(parsed) : fallback;
-}
-
-function durationToMinuteString(value: unknown, fallback: string): string {
-  const normalized = String(value ?? "").trim();
-  if (!normalized) {
-    return fallback;
-  }
-
-  if (/^\d+$/.test(normalized)) {
-    return normalized;
-  }
-
-  const match = normalized.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
-  if (!match) {
-    return fallback;
-  }
-
-  const [, days = "0", hours = "0", minutes = "0", seconds = "0"] = match;
+function durationToMinuteString(value: string): string {
+  const match = value.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
+  const [, days = "0", hours = "0", minutes = "0", seconds = "0"] = match!;
   const totalMinutes =
     Number.parseInt(days, 10) * 1440 +
     Number.parseInt(hours, 10) * 60 +
@@ -261,9 +237,8 @@ function toEditableUri(value: unknown, origin: string): string {
 }
 
 function deserializeRegisteredClientToForm(
-  client: RegisteredClientResponseLike | null | undefined
+  client: RegisteredClientResponseLike
 ): RegisteredClientDto {
-  const defaultClient = createRegisteredClient();
   const authorities = sanitizeTagValues(client?.authorities);
   const roles = sanitizeRoleValues(client?.roles);
   const authorityScopeSet = new Set([...authorities, ...roles].map((value) => value.toUpperCase()));
@@ -271,8 +246,8 @@ function deserializeRegisteredClientToForm(
   const postLogoutRedirectUris = sanitizeTagValues(client?.postLogoutRedirectUris);
   const clientOrigin =
     extractOriginFromUris(redirectUris) || extractOriginFromUris(postLogoutRedirectUris);
-  const clientSettings = (client?.clientSettings ?? {}) as Partial<RegisteredClientClientSettings> & Record<string, unknown>;
-  const tokenSettings = (client?.tokenSettings ?? {}) as Partial<RegisteredClientTokenSettings> & Record<string, unknown>;
+  const clientSettings = client.clientSettings!;
+  const tokenSettings = client.tokenSettings!;
 
   return {
     clientName: String(client?.clientName ?? "").trim(),
@@ -285,34 +260,14 @@ function deserializeRegisteredClientToForm(
     postLogoutRedirectUris: postLogoutRedirectUris.map((value) => toEditableUri(value, clientOrigin)),
     scopes: sanitizeTagValues(client?.scopes).filter((scope) => !authorityScopeSet.has(scope.toUpperCase())),
     tokenSettings: {
-      accessTokenTimeToLive: durationToMinuteString(
-        tokenSettings.accessTokenTimeToLive ?? tokenSettings.accessTokenTimeToLiveMinutes,
-        defaultClient.tokenSettings.accessTokenTimeToLive
-      ),
-      refreshTokenTimeToLive: durationToMinuteString(
-        tokenSettings.refreshTokenTimeToLive ?? tokenSettings.refreshTokenTimeToLiveMinutes,
-        defaultClient.tokenSettings.refreshTokenTimeToLive
-      ),
-      authorizationCodeTimeToLive: durationToMinuteString(
-        tokenSettings.authorizationCodeTimeToLive ?? tokenSettings.authorizationCodeTimeToLiveMinutes,
-        defaultClient.tokenSettings.authorizationCodeTimeToLive
-      ),
-      reuseRefreshTokens: toBoolean(
-        tokenSettings.reuseRefreshTokens,
-        defaultClient.tokenSettings.reuseRefreshTokens
-      ),
+      accessTokenTimeToLive: durationToMinuteString(tokenSettings["settings.token.access-token-time-to-live"] as string),
+      refreshTokenTimeToLive: durationToMinuteString(tokenSettings["settings.token.refresh-token-time-to-live"] as string),
+      authorizationCodeTimeToLive: durationToMinuteString(tokenSettings["settings.token.authorization-code-time-to-live"] as string),
+      reuseRefreshTokens: tokenSettings["settings.token.reuse-refresh-tokens"] as boolean,
     },
     clientSettings: {
-      requireProofKey: toBoolean(
-        clientSettings.requireProofKey ??
-          clientSettings[SPRING_CLIENT_SETTINGS_KEYS.requireProofKey],
-        defaultClient.clientSettings.requireProofKey
-      ),
-      requireAuthorizationConsent: toBoolean(
-        clientSettings.requireAuthorizationConsent ??
-          clientSettings[SPRING_CLIENT_SETTINGS_KEYS.requireAuthorizationConsent],
-        defaultClient.clientSettings.requireAuthorizationConsent
-      ),
+      requireProofKey: clientSettings[SPRING_CLIENT_SETTINGS_KEYS.requireProofKey] as boolean,
+      requireAuthorizationConsent: clientSettings[SPRING_CLIENT_SETTINGS_KEYS.requireAuthorizationConsent] as boolean,
     },
   };
 }
@@ -432,11 +387,11 @@ export default function CreateClient() {
   const isEditMode = Boolean(registeredClientId);
   const seededRegisteredClient = useMemo<RegisteredClientResponseLike | null>(() => {
     const candidate = locationState?.registeredClient;
-    if (!candidate || typeof candidate !== "object") {
+    if (!candidate) {
       return null;
     }
 
-    return String(candidate.id ?? "") === registeredClientId ? candidate : null;
+    return candidate.id === registeredClientId ? candidate : null;
   }, [locationState, registeredClientId]);
   const [client, setClient] = useState<RegisteredClientDto>(createRegisteredClient);
   const [initialClient, setInitialClient] = useState<RegisteredClientDto>(createRegisteredClient);

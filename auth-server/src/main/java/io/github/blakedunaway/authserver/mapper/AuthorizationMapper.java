@@ -97,13 +97,9 @@ public class AuthorizationMapper {
         return builder.build();
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> resolveStoredAttributes(final UUID authorizationId) {
-        final Object storedAttributes = redisStore.get(RedisUtility.AUTHORIZATION_ATTRIBUTES + authorizationId);
-        if (!(storedAttributes instanceof Map<?, ?> storedMap)) {
-            return Collections.emptyMap();
-        }
-        return (Map<String, Object>) storedMap;
+        final Map<String, Object> storedAttributes = redisStore.get(RedisUtility.AUTHORIZATION_ATTRIBUTES + authorizationId);
+        return storedAttributes == null ? Collections.emptyMap() : storedAttributes;
     }
 
 }

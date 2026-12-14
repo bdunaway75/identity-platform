@@ -130,7 +130,7 @@ public class StripeService {
     }
 
     public PlatformUser synchronizeSubscriptionIfStale(final PlatformUser user) {
-        if (user.isDemoUser() || !subscriptionSyncRequired(user)) {
+        if (!subscriptionSyncRequired(user)) {
             return user;
         }
         final StripeCustomer customer = stripeCustomerService.findByPlatformUserId(user.getId());

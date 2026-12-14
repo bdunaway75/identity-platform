@@ -39,13 +39,6 @@
     line-height: 1.7;
 }
 
-.admin-demo-layout {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-    align-items: stretch;
-}
-
 .admin-empty {
     margin: 0;
     padding: 1.5rem 0;
@@ -53,68 +46,6 @@
     font-size: 0.85rem;
     line-height: 1.7;
     text-align: center;
-}
-
-.admin-code-table {
-    width: 100%;
-    table-layout: fixed;
-    font-size: 0.85rem;
-}
-
-.admin-code-table th {
-    color: var(--text-muted);
-    font-size: 0.7rem;
-    font-weight: 500;
-    text-align: left;
-    padding: 0 0 0.8rem;
-}
-
-.admin-code-table td {
-    padding: 1rem 0;
-    border-top: 1px solid var(--border-subtle);
-    color: var(--text-main);
-    overflow-wrap: anywhere;
-}
-
-.admin-code-table th:first-child {
-    width: 60%;
-}
-
-.admin-code-table th:not(:first-child), .admin-code-table td:not(:first-child) {
-    text-align: right;
-}
-
-.admin-demo-summary {
-    display: grid;
-    gap: 0;
-    margin: 0;
-}
-
-.admin-demo-summary > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.75rem 0;
-}
-
-.admin-demo-summary > div + div {
-    border-top: 1px solid var(--border-subtle);
-}
-
-.admin-demo-summary dt {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    font-weight: 400;
-}
-
-.admin-demo-summary dd {
-    margin: 0;
-    color: var(--text-main);
-    font-size: 1.65rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.04em;
 }
 
 .admin-tier-grid {
@@ -443,12 +374,6 @@
     gap: 0.5rem;
     padding: 1rem 2rem;
     border-top: 1px solid var(--border-subtle);
-}
-
-@media (max-width: 800px) {
-    .admin-demo-layout {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 @media (max-width: 480px) {

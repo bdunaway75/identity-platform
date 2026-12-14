@@ -104,14 +104,12 @@ export default function RoadMap() {
         number: issue.number,
         title: issue.title,
         url: issue.html_url,
-        comments: issue.comments ?? 0,
-        labels: Array.isArray(issue.labels)
-          ? issue.labels.map((label) => ({
-              id: label.id ?? label.name,
+        comments: issue.comments,
+        labels: issue.labels.map((label) => ({
+              id: label.id,
               name: label.name,
               color: label.color ? `#${label.color}` : "#6e7681",
-            }))
-          : [],
+            })),
         updatedAt: formatUpdatedAt(issue.updated_at),
         summary: summarizeBody(issue.body),
       })),

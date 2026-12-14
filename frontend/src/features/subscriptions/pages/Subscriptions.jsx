@@ -66,7 +66,7 @@ function buildDowngradeConsequences(plan, usage) {
 }
 
 export default function Subscriptions() {
-  const { tierId, tierName, tiers, isDemoUser, limits, usage, status, error } = useSubscription();
+  const { tierId, tierName, tiers, limits, usage, status, error } = useSubscription();
   const [searchParams] = useSearchParams();
   const [checkoutError, setCheckoutError] = useState(() => searchParams.get("message") || "");
   const [pendingPlanId, setPendingPlanId] = useState("");
@@ -76,7 +76,7 @@ export default function Subscriptions() {
     { label: "Scopes", used: Number(usage.globalScopes || 0), limit: Number(limits.globalScopes || 0) },
     { label: "Authorities", used: Number(usage.globalAuthorities || 0), limit: Number(limits.globalAuthorities || 0) },
   ];
-  const sortedTiers = [...(Array.isArray(tiers) ? tiers : [])].sort((left, right) =>
+  const sortedTiers = [...tiers].sort((left, right) =>
     Number(left.price) - Number(right.price)
   );
   const currentTier = sortedTiers.find((tier) => tier.id === tierId) ?? null;
@@ -88,7 +88,7 @@ export default function Subscriptions() {
   }
 
   const handleSelectPlan = async (plan) => {
-    if (!plan || isWorking || isDemoUser) {
+    if (!plan || isWorking) {
       return;
     }
     const planId = String(plan?.id ?? plan?.name ?? "").trim();
@@ -130,7 +130,7 @@ export default function Subscriptions() {
           <div className="subscriptions-kicker">Current subscription</div>
           <h2 id="current-plan-title">{currentTier?.name || tierName}</h2>
           {currentTier && <div className="subscriptions-current-price">{formatPrice(currentTier.price)}<span>/ month</span></div>}
-          <p>{isDemoUser ? "This demo uses an assigned plan. Subscription changes are disabled." : "Your current limits and usage across the platform."}</p>
+          <p>Your current limits and usage across the platform.</p>
         </div>
         <dl className="subscriptions-usage">
           {usageMetrics.map((metric) => (
@@ -155,7 +155,7 @@ export default function Subscriptions() {
               const isCurrent = plan.id === tierId;
               const isPending = planId === pendingPlanId;
               const isLower = Number(plan.price) < currentTierPrice;
-              const canSelect = !isCurrent && Boolean(plan.stripePriceId) && !isDemoUser;
+              const canSelect = !isCurrent && Boolean(plan.stripePriceId);
               const consequences = isLower ? buildDowngradeConsequences(plan, usage) : [];
               const actionLabel = isLower ? "Downgrade to " + plan.name : "Upgrade to " + plan.name;
               return (
@@ -168,7 +168,7 @@ export default function Subscriptions() {
                   </dl>
                   {consequences.length > 0 && <p className="subscriptions-tier-warning">Your current usage exceeds this plan's limits for {consequences.join(", ")}.</p>}
                   <Button variant={isCurrent || isLower ? "secondary" : "primary"} disabled={!canSelect || isWorking} onClick={() => handleSelectPlan(plan)}>
-                    {isPending ? "Opening Stripe..." : isCurrent ? "Current plan" : isDemoUser ? "Unavailable in demo" : !plan.stripePriceId ? "Not available yet" : actionLabel}
+                    {isPending ? "Opening Stripe..." : isCurrent ? "Current plan" : !plan.stripePriceId ? "Not available yet" : actionLabel}
                   </Button>
                 </article>
               );

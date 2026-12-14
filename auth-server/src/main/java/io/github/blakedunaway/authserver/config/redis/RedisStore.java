@@ -19,13 +19,7 @@ public class RedisStore {
     }
 
     public void pushToList(String key, Object value, Duration ttl) {
-        try {
-            redis.opsForList().rightPush(key, value);
-        } catch (final RuntimeException ignored) {
-            // Backward compatibility for keys previously stored as a single value.
-            redis.delete(key);
-            redis.opsForList().rightPush(key, value);
-        }
+        redis.opsForList().rightPush(key, value);
         redis.expire(key, ttl);
     }
 
@@ -41,17 +35,8 @@ public class RedisStore {
 
     @SuppressWarnings("unchecked")
     public <T> List<T> getList(String key) {
-        try {
-            final List<Object> values = redis.opsForList().range(key, 0, -1);
-            if (values == null || values.isEmpty()) {
-                return Collections.emptyList();
-            }
-            return values.stream().map(value -> (T) value).toList();
-        } catch (final RuntimeException ignored) {
-            // Backward compatibility for keys previously stored as a single value.
-            final T single = get(key);
-            return single == null ? Collections.emptyList() : List.of(single);
-        }
+        final List<Object> values = redis.opsForList().range(key, 0, -1);
+        return values == null ? Collections.emptyList() : values.stream().map(value -> (T) value).toList();
     }
 
     public boolean exists(String key) {

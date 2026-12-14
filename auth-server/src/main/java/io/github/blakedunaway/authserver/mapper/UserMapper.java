@@ -78,7 +78,6 @@ public class UserMapper {
                            .passwordHash(platformUserEntity.getPasswordHash())
                            .createdAt(platformUserEntity.getCreatedAt())
                            .updatedAt(platformUserEntity.getUpdatedAt())
-                           .isDemoUser(platformUserEntity.isDemoUser())
                            .build();
     }
 
@@ -116,7 +115,6 @@ public class UserMapper {
 
         final PlatformUserEntity platformUserEntity = new PlatformUserEntity(platformUser.getId(),
                                                                              registeredClients,
-                                                                             platformUser.isDemoUser(),
                                                                              platformUser.getEmail(),
                                                                              platformUser.getPasswordHash(),
                                                                              platformUser.isVerified(),
@@ -207,7 +205,6 @@ public class UserMapper {
                            .updatedAt(LocalDateTime.now())
                            .createdAt(LocalDateTime.now())
                            .passwordHash(passwordEncoder.encode(platformRegisterDto.getPassword()))
-                           .isDemoUser(false)
                            .build();
     }
 

@@ -162,10 +162,6 @@ async function fetchWithPlatformCache({
   return promise;
 }
 
-function normalizeArray(value) {
-  return Array.isArray(value) ? value : [];
-}
-
 export function clearPlatformApiCache() {
   clearPlatformCacheEntries();
 }
@@ -227,31 +223,6 @@ export async function fetchPlatformUserTiers(options = {}) {
   });
 }
 
-export async function fetchAdminDashboard(options = {}) {
-  const { force = false } = options;
-
-  return fetchWithPlatformCache({
-    force,
-    cacheKey: getPlatformCacheKey("admin-dashboard"),
-    request: async () => {
-      const accessToken = await getAccessToken("Missing access token for admin dashboard lookup.");
-
-      const response = await authenticatedFetch(REGISTERED_CLIENT_ENDPOINTS.adminDashboard, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Admin dashboard lookup failed with status ${response.status}.`);
-      }
-
-      return await response.json();
-    },
-  });
-}
 
 export async function fetchRegisteredClient(registeredClientId) {
   if (!registeredClientId) {
@@ -281,7 +252,7 @@ export async function fetchRegisteredClient(registeredClientId) {
 }
 
 export async function fetchRegisteredClientUsers(registeredClientIds) {
-  const normalizedIds = Array.isArray(registeredClientIds) ? [...registeredClientIds].sort() : [];
+  const normalizedIds = [...registeredClientIds].sort();
   const accessToken = await getAccessToken("Missing access token for registered client users lookup.");
 
   const response = await authenticatedFetch(REGISTERED_CLIENT_ENDPOINTS.users, {
@@ -298,11 +269,11 @@ export async function fetchRegisteredClientUsers(registeredClientIds) {
     throw new Error(`Registered client users lookup failed with status ${response.status}.`);
   }
 
-  return normalizeArray(await response.json());
+  return await response.json();
 }
 
 export async function fetchRegisteredClientTokens(registeredClientIds) {
-  const normalizedIds = Array.isArray(registeredClientIds) ? [...registeredClientIds].sort() : [];
+  const normalizedIds = [...registeredClientIds].sort();
   const accessToken = await getAccessToken("Missing access token for registered client tokens lookup.");
 
   const response = await authenticatedFetch(REGISTERED_CLIENT_ENDPOINTS.tokens, {
@@ -319,13 +290,11 @@ export async function fetchRegisteredClientTokens(registeredClientIds) {
     throw new Error(`Registered client tokens lookup failed with status ${response.status}.`);
   }
 
-  return normalizeArray(await response.json());
+  return await response.json();
 }
 
 export async function fetchRecentUserActivity(clientIds) {
-  const normalizedClientIds = Array.isArray(clientIds)
-    ? [...new Set(clientIds.map((id) => String(id ?? "").trim()).filter(Boolean))].sort()
-    : [];
+  const normalizedClientIds = [...new Set(clientIds.map((id) => String(id ?? "").trim()).filter(Boolean))].sort();
   const accessToken = await getAccessToken("Missing access token for recent user activity lookup.");
 
   const response = await authenticatedFetch(REGISTERED_CLIENT_ENDPOINTS.recentActivity, {
@@ -344,8 +313,8 @@ export async function fetchRecentUserActivity(clientIds) {
 
   const payload = await response.json();
   return {
-    logins: normalizeArray(payload?.logins),
-    signups: normalizeArray(payload?.signups),
+    logins: payload.logins,
+    signups: payload.signups,
   };
 }
 
@@ -414,13 +383,7 @@ export async function invalidateAllRegisteredClientTokens(registeredClientId) {
     throw new Error(`Registered client token invalidation failed with status ${response.status}.`);
   }
 
-  const rawPayload = await response.text();
-  const parsedCount = Number.parseInt(rawPayload, 10);
-
-  if (Number.isFinite(parsedCount)) {
-    clearPlatformCacheEntries(["registered-client-tokens", "recent-user-activity"]);
-    return parsedCount;
-  }
-
-  throw new Error("Registered client token invalidation returned an invalid response.");
+  const count = await response.json();
+  clearPlatformCacheEntries(["registered-client-tokens", "recent-user-activity"]);
+  return count;
 }

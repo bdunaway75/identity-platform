@@ -27,9 +27,6 @@ public class PlatformUserDetailsReponse {
 
     private final PlatformUserTier tier;
 
-    @JsonProperty("isDemoUser")
-    private final boolean isDemoUser;
-
     @JsonProperty("isAdmin")
     private final boolean isAdmin;
 

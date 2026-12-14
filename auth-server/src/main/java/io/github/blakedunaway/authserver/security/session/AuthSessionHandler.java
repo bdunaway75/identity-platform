@@ -36,14 +36,6 @@ public class AuthSessionHandler {
 
     }
 
-    public void successfulAuthentication(final HttpServletRequest request,
-                                         final HttpServletResponse response,
-                                         final Authentication authResult,
-                                         final String redirectUrl) throws IOException {
-        storeSecurityContext(request, response, authResult);
-        response.sendRedirect(redirectUrl);
-    }
-
     public void unsuccessfulAuthentication(final HttpServletRequest request,
                                            final HttpServletResponse response,
                                            final AuthenticationException failed) throws ServletException, IOException {

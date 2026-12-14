@@ -2,7 +2,7 @@ import { useState } from "react";
 import { userManager } from "../../features/auth/services/oidc";
 import Spinner from 'react-bootstrap/Spinner';
 
-export default function LoginButton({ onError, disabledLabel = "Login", disabled = false, ...props }) {
+export default function LoginButton({ onError, disabled = false, ...props }) {
   const [redirecting, setRedirecting] = useState(false);
 
   const handleClick = async () => {
@@ -15,7 +15,7 @@ export default function LoginButton({ onError, disabledLabel = "Login", disabled
     } catch (err) {
       console.error("Redirect failed", err);
       setRedirecting(false);
-      onError?.() //JS syntax for exists and is a function, call it
+      onError?.();
     }
   };
 
@@ -26,7 +26,7 @@ export default function LoginButton({ onError, disabledLabel = "Login", disabled
       disabled={disabled || redirecting}
       {...props}
     >
-      {redirecting ? <Spinner animation="grow" size="sm" /> : disabled ? disabledLabel : "Login"}
+      {redirecting ? <Spinner animation="grow" size="sm" /> : "Login"}
     </button>
   );
 }
