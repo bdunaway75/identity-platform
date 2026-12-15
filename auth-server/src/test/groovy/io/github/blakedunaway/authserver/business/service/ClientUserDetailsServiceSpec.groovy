@@ -22,7 +22,7 @@ import spock.lang.Subject
 
 import java.time.LocalDateTime
 
-@Import([UserService, RegisteredClientService])
+@Import([UserService, PlatformUserTierService, RegisteredClientService])
 class ClientUserDetailsServiceSpec extends TestSpec {
 
     @Autowired

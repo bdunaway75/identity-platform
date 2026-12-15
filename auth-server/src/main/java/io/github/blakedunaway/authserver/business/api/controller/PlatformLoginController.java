@@ -4,24 +4,14 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto
 import io.github.blakedunaway.authserver.business.service.TwoFactorService;
 import io.github.blakedunaway.authserver.business.service.TwoFactorService.PendingVerification;
 import io.github.blakedunaway.authserver.business.validation.PlatformCredentialValidator;
-import io.github.blakedunaway.authserver.security.session.AuthSessionHandler;
-import io.github.blakedunaway.authserver.util.AuthenticationUtility;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import java.io.IOException;
 
 @RequiredArgsConstructor
 @Controller
@@ -29,39 +19,14 @@ import java.io.IOException;
 @Slf4j
 public class PlatformLoginController {
 
-    private final AuthenticationManager authenticationManager;
-
-    private final AuthSessionHandler authSessionHandler;
-
     private final TwoFactorService twoFactorService;
 
     private final PlatformCredentialValidator platformCredentialValidator;
 
     @GetMapping("/login")
     public String login(final Model model) {
-        model.addAttribute("platformRegisterDto", new PlatformRegisterDto());
+        model.addAttribute("isPlatformFlow", true);
         return "login";
-    }
-
-    @PostMapping("/login")
-    public String login(final HttpServletRequest request,
-                        final HttpServletResponse response,
-                        @ModelAttribute("platformRegisterDto") final PlatformRegisterDto platformRegisterDto,
-                        final BindingResult bindingResult) throws IOException, ServletException {
-        platformCredentialValidator.validateForLogin(platformRegisterDto, bindingResult);
-        if (bindingResult.hasErrors()) {
-            return "login";
-        }
-
-        try {
-            final Authentication result = authenticationManager.authenticate(platformRegisterDto.toAuthenticationToken());
-            authSessionHandler.successfulAuthentication(request, response, result);
-        } catch (final AuthenticationException ex) {
-            log.warn("Platform login failed for {}.", platformRegisterDto.getEmail(), ex);
-            AuthenticationUtility.rejectAuthenticationFailure(bindingResult, ex);
-            return "login";
-        }
-        return null;
     }
 
     @GetMapping("/signUp")

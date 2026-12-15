@@ -46,8 +46,18 @@ public class AbstractUser {
 
     private boolean credentialsExpired;
 
+    protected void validateCredentials() {
+        Assert.hasText(email, "Email address must not be empty");
+        Assert.hasText(passwordHash, "Password hash must not be empty");
+        Assert.isTrue(passwordHash.startsWith("$argon2"), "Password has not been hashed");
+    }
+
     public UserDetails toSpring() {
-        return User.withUsername(this.getEmail())
+        return toSpring(getEmail());
+    }
+
+    protected UserDetails toSpring(final String username) {
+        return User.withUsername(username)
                    .password(this.getPasswordHash())
                    .authorities(this.getAuthorities()
                                     .stream()
@@ -147,13 +157,11 @@ public class AbstractUser {
         public abstract AbstractUser build();
 
         protected void copyTo(final AbstractUser user) {
-            Assert.hasText(this.email, "Email address must not be empty");
-            Assert.hasText(this.passwordHash, "Password hash must not be empty");
-            Assert.isTrue(this.passwordHash.startsWith("$argon2"), "Password has not been hashed");
             Assert.notNull(this.authorities, "Authority must not be null");
             user.id = this.id;
             user.email = this.email;
             user.passwordHash = this.passwordHash;
+            user.validateCredentials();
             user.verified = this.verified;
             user.createdAt = this.createdAt;
             user.updatedAt = this.updatedAt;

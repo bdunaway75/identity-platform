@@ -2,7 +2,7 @@ package io.github.blakedunaway.authserver.security.config;
 
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
 import io.github.blakedunaway.authserver.security.provider.ClientAwareDaoAuthProvider;
-import io.github.blakedunaway.authserver.security.provider.PlatformUserDaoAuthProvider;
+import io.github.blakedunaway.authserver.business.service.UserService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +12,7 @@ import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -101,8 +102,16 @@ public class AuthConfig {
     }
 
     @Bean
-    AuthenticationManager authenticationManager(final ClientAwareDaoAuthProvider clientDaoAuthProvider,
-                                                final PlatformUserDaoAuthProvider platformUserDaoAuthProvider) {
-        return new ProviderManager(platformUserDaoAuthProvider, clientDaoAuthProvider);
+    AuthenticationManager authenticationManager(final ClientAwareDaoAuthProvider clientDaoAuthProvider) {
+        return new ProviderManager(clientDaoAuthProvider);
+    }
+
+    @Bean
+    DaoAuthenticationProvider platformAuthenticationProvider(final UserService userService,
+                                                              final PasswordEncoder passwordEncoder) {
+        final DaoAuthenticationProvider platformProvider = new DaoAuthenticationProvider(userService);
+        platformProvider.setPasswordEncoder(passwordEncoder);
+        platformProvider.setForcePrincipalAsString(true);
+        return platformProvider;
     }
 }

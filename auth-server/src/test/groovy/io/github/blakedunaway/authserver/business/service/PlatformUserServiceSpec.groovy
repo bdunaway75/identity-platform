@@ -28,7 +28,7 @@ import jakarta.validation.ValidationException
 
 import java.time.LocalDateTime
 
-@Import([UserService, RegisteredClientService])
+@Import([UserService, PlatformUserTierService, RegisteredClientService])
 class PlatformUserServiceSpec extends TestSpec {
 
     private static final String HASH = "\$argon2id\$v=19\$m=65536,t=2,p=1\$deadbeef\$deadbeef"
@@ -118,9 +118,9 @@ class PlatformUserServiceSpec extends TestSpec {
     }
 
     @DirtiesContext
-    def "loadPlatformUserDetailsByEmail returns spring user details with platform authorities"() {
+    def "loadUserByUsername returns spring user details with platform authorities"() {
         given:
-        service.savePlatformUser(
+        def saved = service.savePlatformUser(
                 PlatformUser.from("details@example.com")
                             .passwordHash(HASH)
                             .verified(true)
@@ -138,11 +138,11 @@ class PlatformUserServiceSpec extends TestSpec {
         )
 
         when:
-        UserDetails details = service.loadPlatformUserDetailsByEmail("details@example.com")
+        UserDetails details = service.loadUserByUsername("details@example.com")
 
         then:
         details != null
-        details.getUsername() == "details@example.com"
+        details.getUsername() == saved.id.toString()
         details.getAuthorities()*.getAuthority() as Set == ["ROLE_PLATFORM_USER"] as Set
     }
 
@@ -167,8 +167,8 @@ class PlatformUserServiceSpec extends TestSpec {
                             .credentialsExpired(false)
                             .build()
         )
-        service.attachRegisteredClientToPlatformUser("attach@example.com", firstClient.getId())
-        service.attachRegisteredClientToPlatformUser("attach@example.com", secondClient.getId())
+        service.attachRegisteredClientToPlatformUser(savedPlatformUser.id, firstClient.getId())
+        service.attachRegisteredClientToPlatformUser(savedPlatformUser.id, secondClient.getId())
         when:
         def attached = service.loadPlatformUserByEmail("attach@example.com")
 
@@ -353,7 +353,7 @@ class PlatformUserServiceSpec extends TestSpec {
         def registeredClient = saveClient("missing-owner-client")
 
         when:
-        service.attachRegisteredClientToPlatformUser("missing@example.com", registeredClient.getId())
+        service.attachRegisteredClientToPlatformUser(UUID.randomUUID(), registeredClient.getId())
 
         then:
         thrown(UsernameNotFoundException)

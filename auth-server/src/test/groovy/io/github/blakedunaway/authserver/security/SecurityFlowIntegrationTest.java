@@ -8,6 +8,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.SignedJWT;
 import com.stripe.StripeClient;
 import io.github.blakedunaway.authserver.business.api.dto.request.RegisteredClientRequest;
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.enums.MetaDataKeys;
@@ -34,6 +35,9 @@ import io.github.blakedunaway.billing.service.StripeService;
 import io.github.blakedunaway.config.Application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,6 +46,18 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import io.github.blakedunaway.authserver.security.provider.PlatformOidcUserService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse;
+import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -184,6 +200,22 @@ public class SecurityFlowIntegrationTest {
     @MockitoBean
     private EmailService emailService;
 
+    @MockitoBean
+    private OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> googleTokens;
+
+    @MockitoBean
+    private JwtDecoderFactory<ClientRegistration> googleDecoders;
+
+    @Autowired
+    @Qualifier("securityObjectMapper")
+    private ObjectMapper securityMapper;
+
+    @Autowired
+    private PlatformOidcUserService oidcUsers;
+
+    @Autowired
+    private ClientRegistrationRepository registrations;
+
     private final Map<String, Object> redisValues = new HashMap<>();
 
     @Test
@@ -304,7 +336,7 @@ public class SecurityFlowIntegrationTest {
         final String email = uniqueEmail("fingerprint-check");
         savePlatformUser(email, "Password123!");
         mockMvc.perform(get("/platform/api/dashboard")
-                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                .header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -314,7 +346,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
         mockMvc.perform(get("/platform/api/dashboard")
                 .cookie(new Cookie("__Host-fingerprint", "another-browser-secret"))
-                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                .header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -324,7 +356,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
         mockMvc.perform(get("/platform/api/dashboard")
                 .cookie(new Cookie("__Host-fingerprint", "test-browser-secret"))
-                .header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"), false)))
+                .header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"), false)))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -340,7 +372,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, "different-client", List.of("ROLE_PLATFORM_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), "different-client", List.of("ROLE_PLATFORM_USER"))))
                .andExpect(status().isForbidden());
     }
 
@@ -350,7 +382,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_USER"))))
                .andExpect(status().isForbidden());
     }
 
@@ -360,7 +392,7 @@ public class SecurityFlowIntegrationTest {
         savePlatformUser(email, "Password123!");
 
         mockMvc.perform(get("/platform/api/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"))))
                 .andExpect(status().isOk())
                .andExpect(jsonPath("$.tier.name").value("BASIC"));
     }
@@ -372,7 +404,7 @@ public class SecurityFlowIntegrationTest {
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), resolvePlatformUserTier("FREE").getId());
 
         mockMvc.perform(post("/platform/api/users")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                .andExpect(status().isOk());
@@ -383,7 +415,7 @@ public class SecurityFlowIntegrationTest {
         final String email = uniqueEmail("platform-paid-price");
         savePlatformUser(email, "Password123!");
         mockMvc.perform(post("/platform/api/users")
-                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
                 .andExpect(status().isOk());
     }
@@ -396,7 +428,7 @@ public class SecurityFlowIntegrationTest {
                 null, null, "Explicit base", 743, "Base tier with client allowance", 1, 100, 20, 20, true, null, true));
         userService.updatePlatformUserTier(userService.loadPlatformUserByEmail(email).getId(), base.getTierId());
         mockMvc.perform(post("/platform/api/users")
-                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(email, PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
+                        .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(userService.loadPlatformUserByEmail(email).getId().toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
                 .andExpect(status().isOk());
     }
@@ -404,7 +436,7 @@ public class SecurityFlowIntegrationTest {
     @Test
     void platformEndpointRejectsJwtForUnknownPlatformSubject() throws Exception {
         mockMvc.perform(get("/platform/api/dashboard")
-                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(uniqueEmail("missing-platform"),
+                                .cookie(new Cookie("__Host-fingerprint", "test-browser-secret")).header("Authorization", bearerToken(UUID.randomUUID().toString(),
                                                                      PLATFORM_CLIENT_ID,
                                                                      List.of("ROLE_PLATFORM_USER"))))
                .andExpect(status().isUnauthorized());
@@ -445,6 +477,128 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
+    @Transactional
+    void googleLoginKeepsAccountsSeparateAndRespectsLocalLocks() {
+        final String subject = UUID.randomUUID().toString();
+        final PlatformUser first = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject);
+        final PlatformUser other = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        assertThat(other.getId()).isNotEqualTo(first.getId());
+        assertThat(userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject).getId()).isEqualTo(first.getId());
+        userService.savePlatformUser(PlatformUser.from(first).locked(true).build());
+
+        final Instant now = Instant.now();
+        final OidcUserRequest login = new OidcUserRequest(registrations.findByRegistrationId("google"),
+                new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access", now, now.plusSeconds(300)),
+                new OidcIdToken("id-token", now, now.plusSeconds(300), Map.of("sub", subject)));
+        assertThatThrownBy(() -> oidcUsers.loadUser(login)).isInstanceOf(OAuth2AuthenticationException.class);
+    }
+
+    @Test
+    void unknownPlatformEmailAndWrongPasswordReturnTheSameLoginError() throws Exception {
+        final String email = uniqueEmail("platform-password");
+        savePlatformUser(email, "Password123!");
+
+        for (final String login : java.util.List.of(email, uniqueEmail("unknown"))) {
+            final MockHttpSession session = new MockHttpSession();
+            mockMvc.perform(post("/platform/login").session(session).with(csrf())
+                    .param("email", login).param("password", "WrongPassword123!"))
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(header().string("Location", "/platform/login?error=We%20could%20not%20sign%20you%20in%20with%20those%20credentials.%20Please%20try%20again."));
+            assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+        }
+    }
+
+    @Test
+    void platformPasswordLoginRequiresCsrf() throws Exception {
+        mockMvc.perform(post("/platform/login").param("email", "test@example.com").param("password", "Password123!"))
+               .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void passwordLoginUsesThePlatformIdAsPrincipal() throws Exception {
+        final String email = uniqueEmail("platform-id");
+        savePlatformUser(email, "Password123!");
+        final MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get("/oauth2/authorize").session(session).accept(MediaType.TEXT_HTML)
+                .queryParam("client_id", PLATFORM_CLIENT_ID).queryParam("response_type", "code")
+                .queryParam("redirect_uri", "http://localhost:9001/callback").queryParam("scope", "openid")
+                .queryParam("code_challenge", sha256Base64Url("platform-password-verifier-12345678901234567890"))
+                .queryParam("code_challenge_method", "S256"))
+               .andExpect(status().is3xxRedirection());
+        mockMvc.perform(get("/platform/login").session(session))
+               .andExpect(status().isOk()).andExpect(view().name("login"))
+               .andExpect(model().attribute("isPlatformFlow", true))
+               .andExpect(model().attributeDoesNotExist("platformRegisterDto"));
+        mockMvc.perform(post("/platform/login").session(session).with(csrf())
+                .param("email", email).param("password", "Password123!"))
+               .andExpect(status().is3xxRedirection())
+               .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/oauth2/authorize?")));
+        final SecurityContext context =
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT");
+        final PlatformUser user = userService.loadPlatformUserByEmail(email);
+        assertThat(user.getProvider()).isEqualTo(PlatformUserProvider.INTERNAL);
+        assertThat(user.getProviderUserId()).isNull();
+        assertThat(context.getAuthentication().getName()).isEqualTo(user.getId().toString());
+    }
+
+    @Test
+    void googleLoginResumesPlatformAuthorizationAndIssuesLocalTokens() throws Exception {
+        final String verifier = "platform-verifier-12345678901234567890123456789012345678901234567890";
+        final String redirect = "http://localhost:9001/callback";
+        final String subject = UUID.randomUUID().toString();
+        final MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get("/oauth2/authorize").session(session).accept(MediaType.TEXT_HTML)
+                .queryParam("client_id", PLATFORM_CLIENT_ID).queryParam("response_type", "code")
+                .queryParam("redirect_uri", redirect).queryParam("scope", "openid")
+                .queryParam("code_challenge", sha256Base64Url(verifier)).queryParam("code_challenge_method", "S256"))
+               .andExpect(status().is3xxRedirection());
+
+        final MvcResult start = mockMvc.perform(get("/oauth2/authorization/google").session(session))
+                                       .andExpect(status().is3xxRedirection()).andReturn();
+        final UriComponents google = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build(true);
+        assertThat(google.getHost()).isEqualTo("accounts.google.com");
+        assertThat(google.getQueryParams().getFirst("scope")).isEqualTo("openid");
+        assertThat(java.net.URLDecoder.decode(google.getQueryParams().getFirst("redirect_uri"), StandardCharsets.UTF_8))
+                .isEqualTo("http://localhost:8080/oauth2/callback/google");
+
+        when(googleTokens.getTokenResponse(any())).thenReturn(OAuth2AccessTokenResponse.withToken("google-access")
+                .tokenType(OAuth2AccessToken.TokenType.BEARER).scopes(Set.of("openid"))
+                .additionalParameters(Map.of("id_token", "google-id")).build());
+        when(googleDecoders.createDecoder(any())).thenReturn(token -> Jwt.withTokenValue(token)
+                .header("alg", "RS256").subject(subject).issuer("https://accounts.google.com")
+                .audience(List.of("test-google")).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300))
+                .claim("nonce", google.getQueryParams().getFirst("nonce")).build());
+        final MvcResult callback = mockMvc.perform(get("/oauth2/callback/google").session(session)
+                .param("code", "google-code").param("state", java.net.URLDecoder.decode(
+                        google.getQueryParams().getFirst("state"), StandardCharsets.UTF_8)))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        final String resume = callback.getResponse().getRedirectedUrl();
+        assertThat(resume).contains("/oauth2/authorize?");
+        final MvcResult authorized = mockMvc.perform(get(java.net.URI.create(resume)).session(session))
+                                            .andExpect(status().is3xxRedirection()).andReturn();
+        final GenericJackson2JsonRedisSerializer serializer =
+                new GenericJackson2JsonRedisSerializer(securityMapper);
+        redisValues.replaceAll((key, value) -> serializer.deserialize(serializer.serialize(value)));
+        final String code = UriComponentsBuilder.fromUriString(authorized.getResponse().getRedirectedUrl())
+                                                 .build().getQueryParams().getFirst("code");
+        final MvcResult exchange = mockMvc.perform(post("/oauth2/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("grant_type", "authorization_code")
+                .param("client_id", PLATFORM_CLIENT_ID).param("redirect_uri", redirect)
+                .param("code_verifier", verifier).param("code", code))
+                .andExpect(status().isOk()).andReturn();
+        final String token = JSON_OBJECT_MAPPER.readTree(exchange.getResponse().getContentAsString()).get("access_token").asText();
+        final PlatformUser user = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject);
+        assertThat(user.getProvider()).isEqualTo(PlatformUserProvider.GOOGLE);
+        assertThat(user.getProviderUserId()).isEqualTo(subject);
+        assertThat(user.getEmail()).isNull();
+        assertThat(user.getPasswordHash()).isNull();
+        assertThat(user.getTier().isBaseTier()).isTrue();
+        assertThat(jwtDecoder.decode(token).getSubject()).isEqualTo(user.getId().toString());
+        mockMvc.perform(get("/platform/api/dashboard").header("Authorization", "Bearer " + token)
+                .cookie(exchange.getResponse().getCookie("__Host-fingerprint"))).andExpect(status().isOk());
+    }
+
+    @Test
     void platformClientAuthorizationRoutesToPlatformLogin() throws Exception {
         final String redirectUri = "http://localhost:9001/callback";
 
@@ -478,7 +632,7 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
-    void platformLoginWithExpiredCredentialsShowsLoginValidationError() throws Exception {
+    void platformLoginWithExpiredCredentialsRedirectsToPasswordChange() throws Exception {
         final String email = uniqueEmail("platform-cred-expired");
         final String password = "Password123!";
 
@@ -497,17 +651,12 @@ public class SecurityFlowIntegrationTest {
                                                       .build();
         userService.savePlatformUser(platformUser);
 
-        final MvcResult loginRedirect = mockMvc.perform(post("/platform/login")
-                                                                .with(csrf())
-                                                                .param("email", email)
-                                                                .param("password", password))
-                                               .andExpect(status().isOk())
-                                               .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view().name("login"))
-                                               .andReturn();
-
-        final org.springframework.validation.BindingResult errors = (org.springframework.validation.BindingResult)
-                loginRedirect.getModelAndView().getModel().get("org.springframework.validation.BindingResult.platformRegisterDto");
-        assertThat(errors.getGlobalError().getCode()).isEqualTo("validation.auth.credentialsExpired");
+        final MvcResult loginRedirect = mockMvc.perform(post("/platform/login").with(csrf())
+                .param("email", email).param("password", password))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        final UriComponents redirect = UriComponentsBuilder.fromUriString(loginRedirect.getResponse().getRedirectedUrl()).build();
+        assertThat(redirect.getPath()).isEqualTo("/platform/credentials-expired");
+        assertThat(redirect.getQueryParams().getFirst("email")).isEqualTo(email);
     }
 
     @Test

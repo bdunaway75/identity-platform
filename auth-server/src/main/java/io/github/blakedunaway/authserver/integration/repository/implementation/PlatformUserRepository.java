@@ -2,6 +2,7 @@ package io.github.blakedunaway.authserver.integration.repository.implementation;
 
 
 
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
@@ -9,7 +10,6 @@ import io.github.blakedunaway.authserver.integration.entity.AuthorityEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientEntity;
-import io.github.blakedunaway.authserver.integration.repository.gateway.PlatformUserRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.AuthorityJpaRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.PlatformUserJpaRepository;
 import io.github.blakedunaway.authserver.integration.repository.jpa.PlatformUserTierJpaRepository;
@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @Repository
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class PlatformUserRepositoryImpl implements PlatformUserRepository {
+public class PlatformUserRepository {
 
     private final PlatformUserJpaRepository platformUserJpaRepository;
 
@@ -48,60 +48,43 @@ public class PlatformUserRepositoryImpl implements PlatformUserRepository {
     @Value("${auth-server.frontend.client-id}")
     private String frontEndClientId;
 
-    @Override
+    public Optional<PlatformUser> findByEmail(final String email) {
+        return platformUserJpaRepository.findByEmailIgnoreCase(email).map(userMapper::platformUserEntityToPlatformUser);
+    }
+
+    public Optional<PlatformUser> findByProviderAndProviderUserId(final PlatformUserProvider provider, final String providerUserId) {
+        return platformUserJpaRepository.findByProviderAndProviderUserId(provider, providerUserId)
+                                        .map(userMapper::platformUserEntityToPlatformUser);
+    }
+
     @Transactional
     public PlatformUser save(final PlatformUser platformUser) {
         final PlatformUserEntity platformUserEntity = userMapper.platformUserToPlatformUserEntity(platformUser);
-        final PlatformUserEntity existingPlatformUserEntity = platformUserJpaRepository.findByEmailIgnoreCase(platformUser.getEmail())
-                                                                                       .orElse(null);
-        if (existingPlatformUserEntity != null) {
-            platformUserEntity.setUserId(existingPlatformUserEntity.getUserId());
-        }
-
+        final PlatformUserEntity existingPlatformUserEntity = platformUser.getId() == null
+                ? null : platformUserJpaRepository.findById(platformUser.getId()).orElseThrow();
         platformUserEntity.setTier(resolveManagedTier(platformUser.getTier(), existingPlatformUserEntity));
         platformUserEntity.setAuthorities(resolveManagedAuthorities(platformUser));
         platformUserEntity.setRegisteredClients(resolveManagedRegisteredClients(platformUser));
         return userMapper.platformUserEntityToPlatformUser(platformUserJpaRepository.save(platformUserEntity));
     }
 
-    @Override
-    public Optional<PlatformUser> findByEmailIgnoreCase(final String email) {
-        return platformUserJpaRepository.findByEmailIgnoreCase(email).map(userMapper::platformUserEntityToPlatformUser);
+    public int getTotalUserCount(final UUID userId) {
+        return platformUserJpaRepository.getTotalUserCount(userId);
     }
 
-    @Override
-    public int getTotalUserCount(final String email) {
-        if (StringUtils.isBlank(email)) {
-            return 0;
-        }
-        return platformUserJpaRepository.getTotalUserCount(email);
-    }
-
-    @Override
-    public int getTotalClientCount(final String email) {
-        if (StringUtils.isBlank(email)) {
-            return 0;
-        }
-        return platformUserJpaRepository.getTotalClientCount(email);
-    }
-
-    @Override
     public Instant findSubscriptionSyncedAt(final UUID userId) {
         return platformUserJpaRepository.findSubscriptionSyncedAt(userId);
     }
 
-    @Override
     public PlatformUser loadPlatformUserById(UUID uuid) {
         return platformUserJpaRepository.findById(uuid).map(userMapper::platformUserEntityToPlatformUser).orElse(null);
     }
 
-    @Override
     @Transactional
     public boolean updateTier(final UUID userId, final UUID tierId) {
         return platformUserJpaRepository.updateTier(userId, platformUserTierJpaRepository.getReferenceById(tierId)) == 1;
     }
 
-    @Override
     @Transactional
     public boolean markSubscriptionSynchronized(final UUID userId, final Instant syncedAt) {
         return platformUserJpaRepository.markSubscriptionSynchronized(userId, syncedAt) == 1;
