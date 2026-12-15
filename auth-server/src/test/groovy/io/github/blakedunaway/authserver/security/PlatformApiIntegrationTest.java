@@ -284,7 +284,7 @@ public class PlatformApiIntegrationTest {
                 ),
                 "ConfidentialSecret123!"
         );
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClient.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClient.registeredClient().getId());
 
         final RegisteredClientFixture foreignClient = savePublicAuthorizationCodeClient(
                 "http://localhost:9302/callback",
@@ -508,7 +508,7 @@ public class PlatformApiIntegrationTest {
                 ),
                 "UpdateSecret123!"
         );
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClient.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClient.registeredClient().getId());
 
         final RegisteredClientFixture foreignClient = savePublicAuthorizationCodeClient(
                 "https://foreign.example.com/callback",
@@ -621,8 +621,8 @@ public class PlatformApiIntegrationTest {
                 true
         );
 
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClientOne.registeredClient().getId());
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClientTwo.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClientOne.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClientTwo.registeredClient().getId());
 
         saveClientUser(uniqueEmail("owned-user-1"), "Password123!", ownedClientOne.registeredClient().getClientId());
         saveClientUser(uniqueEmail("owned-user-2"), "Password123!", ownedClientTwo.registeredClient().getClientId());
@@ -652,7 +652,7 @@ public class PlatformApiIntegrationTest {
                 Set.of("foreign"),
                 true
         );
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClient.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClient.registeredClient().getId());
 
         final ClientUser ownedUser = saveClientUser(
                 uniqueEmail("owned-client-user"),
@@ -714,7 +714,7 @@ public class PlatformApiIntegrationTest {
 
         final RegisteredClientFixture ownedClient = saveConfidentialClientCredentialsClient(Set.of("service.read"));
         final RegisteredClientFixture foreignClient = saveConfidentialClientCredentialsClient(Set.of("foreign.read"));
-        userService.attachRegisteredClientToPlatformUser(platformEmail, ownedClient.registeredClient().getId());
+        userService.attachRegisteredClientToPlatformUser(userService.loadPlatformUserByEmail(platformEmail).getId(), ownedClient.registeredClient().getId());
 
         issueClientCredentialsToken(
                 ownedClient.registeredClient().getClientId(),
@@ -1269,7 +1269,7 @@ public class PlatformApiIntegrationTest {
                                final List<String> authorities) {
         final Instant issuedAt = Instant.now();
         final JwtClaimsSet claims = JwtClaimsSet.builder()
-                                                .subject(subject)
+                                                .subject(userService.loadPlatformUserByEmail(subject).getId().toString())
                                                 .issuedAt(issuedAt)
                                                 .expiresAt(issuedAt.plus(15, ChronoUnit.MINUTES))
                                                 .claim(MetaDataKeys.AZP.getValue(), azp)

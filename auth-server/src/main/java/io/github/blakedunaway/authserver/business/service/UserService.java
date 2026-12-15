@@ -1,16 +1,13 @@
 package io.github.blakedunaway.authserver.business.service;
 
 
-
 import io.github.blakedunaway.authserver.business.api.dto.request.ClientUserRequest;
-import io.github.blakedunaway.authserver.business.model.Authority;
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
-import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
-import io.github.blakedunaway.authserver.integration.repository.gateway.PlatformUserRepository;
 import io.github.blakedunaway.authserver.integration.repository.gateway.UserRepository;
-import io.github.blakedunaway.authserver.util.AuthorityUtility;
+import io.github.blakedunaway.authserver.integration.repository.implementation.PlatformUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,8 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
-import java.time.LocalDateTime;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -34,13 +31,13 @@ public class UserService implements UserDetailsService {
 
     private final PlatformUserRepository platformUserRepository;
 
+    private final PlatformUserTierService tierService;
+
     private final RegisteredClientService registeredClientService;
 
     private final PasswordEncoder passwordEncoder;
 
-    public ClientUser saveVerifiedClientUser(final String email,
-                                             final String passwordHash,
-                                             final String clientId) {
+    public ClientUser saveVerifiedClientUser(final String email, final String passwordHash, final String clientId) {
         Assert.hasText(email, "Email is required");
         Assert.hasText(passwordHash, "Password hash is required");
         Assert.hasText(clientId, "Client id is required");
@@ -51,15 +48,22 @@ public class UserService implements UserDetailsService {
                                   .build());
     }
 
-    public PlatformUser saveVerifiedPlatformUser(final String email,
-                                                 final String passwordHash) {
+    public PlatformUser saveVerifiedPlatformUser(final String email, final String passwordHash) {
         Assert.hasText(email, "Email is required");
         Assert.hasText(passwordHash, "Password hash is required");
 
-        return savePlatformUser(PlatformUser.verified(email, passwordHash)
-                                            .updatedAt(LocalDateTime.now())
-                                            .createdAt(LocalDateTime.now())
-                                            .build());
+        return platformUserRepository.save(PlatformUser.verified(email, passwordHash)
+                                                       .updatedAt(LocalDateTime.now())
+                                                       .createdAt(LocalDateTime.now())
+                                                       .build()
+                                                       .withDefaultTierIfMissing());
+    }
+
+    public PlatformUser getOrCreatePlatformUser(final PlatformUserProvider provider, final String providerUserId) {
+        return platformUserRepository.findByProviderAndProviderUserId(provider, providerUserId)
+                                     .orElseGet(() -> platformUserRepository.save(PlatformUser.external(provider,
+                                                                                                        providerUserId,
+                                                                                                        tierService.resolveStarterTier())));
     }
 
     public ClientUser saveUser(final ClientUser clientUser) {
@@ -95,8 +99,6 @@ public class UserService implements UserDetailsService {
 
     private PlatformUser savePlatformUser(final PlatformUser platformUser, final boolean enforceTierCompliance) {
         Assert.notNull(platformUser, "PlatformUser cannot be null");
-        Assert.notNull(platformUser.getPasswordHash(), "Password hash cannot be null");
-        Assert.isTrue(platformUser.getPasswordHash().startsWith("$argon2"), "Password has not been hashed");
         final PlatformUser resolvedPlatformUser = platformUser.withDefaultTierIfMissing();
         if (enforceTierCompliance) {
             resolvedPlatformUser.validateTierCompliance(registeredClientService.findRegisteredClientsByIds(platformUser.getRegisteredClientIds()));
@@ -118,7 +120,7 @@ public class UserService implements UserDetailsService {
 
     public PlatformUser loadPlatformUserByEmail(final String email) throws UsernameNotFoundException {
         Assert.notNull(email, "Email cannot be null");
-        return platformUserRepository.findByEmailIgnoreCase(email).orElse(null);
+        return platformUserRepository.findByEmail(email).orElse(null);
     }
 
     public boolean updateExpiredPlatformUserPassword(final String email,
@@ -156,36 +158,22 @@ public class UserService implements UserDetailsService {
         return true;
     }
 
-    public UserDetails loadPlatformUserDetailsByEmail(final String email) throws UsernameNotFoundException {
-        Assert.notNull(email, "Email cannot be null");
-        return platformUserRepository.findByEmailIgnoreCase(email).map(PlatformUser::toSpring).orElse(null);
-    }
-
     public Set<UUID> filterOwnedRegisteredClientIds(final PlatformUser platformUser, final Set<UUID> requestedIds) {
         Assert.notNull(platformUser, "PlatformUser cannot be null");
         return platformUser.filterOwnedRegisteredClientIds(requestedIds);
     }
 
-    public PlatformUser attachRegisteredClientToPlatformUser(final String email, final UUID registeredClientId) {
-        Assert.notNull(email, "Username cannot be null");
+    public PlatformUser attachRegisteredClientToPlatformUser(final UUID userId, final UUID registeredClientId) {
         Assert.notNull(registeredClientId, "RegisteredClientId cannot be null");
-
-        final PlatformUser existingPlatformUser = loadPlatformUserByEmail(email);
+        final PlatformUser existingPlatformUser = loadPlatformUserById(userId);
         if (existingPlatformUser == null) {
-            throw new UsernameNotFoundException("Platform user not found for email " + email);
+            throw new UsernameNotFoundException("Platform user not found: " + userId);
         }
-
         return savePlatformUser(existingPlatformUser.attachRegisteredClientId(registeredClientId));
     }
 
-    public int getTotalUserCount(final String email) {
-        Assert.notNull(email, "Email cannot be null");
-        return platformUserRepository.getTotalUserCount(email);
-    }
-
-    public int getTotalClientCount(final String email) {
-        Assert.notNull(email, "Email cannot be null");
-        return platformUserRepository.getTotalClientCount(email);
+    public int getTotalUserCount(final UUID userId) {
+        return platformUserRepository.getTotalUserCount(userId);
     }
 
     public List<ClientUser> findClientUsersByRegisteredClientIds(final Set<UUID> registeredClientIds) {
@@ -238,8 +226,10 @@ public class UserService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(final String username) throws UsernameNotFoundException {
-        throw new UnsupportedOperationException("loading a user by username is not supported");
+    public UserDetails loadUserByUsername(final String email) throws UsernameNotFoundException {
+        return platformUserRepository.findByEmail(email)
+                                     .map(PlatformUser::toSpring)
+                                     .orElseThrow(() -> new UsernameNotFoundException("Platform user not found"));
     }
 
 }

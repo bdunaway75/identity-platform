@@ -23,6 +23,7 @@ import org.springframework.util.Assert;
 public class ClientAwareDaoAuthProvider implements AuthenticationProvider {
 
     private final UserService userService;
+
     private final PasswordEncoder passwordEncoder;
 
     private UserDetails retrieveUser(final UsernamePasswordWithClientAuthenticationToken authentication) {
@@ -111,4 +112,5 @@ public class ClientAwareDaoAuthProvider implements AuthenticationProvider {
     public boolean supports(final Class<?> authentication) {
         return UsernamePasswordWithClientAuthenticationToken.class.isAssignableFrom(authentication);
     }
+
 }

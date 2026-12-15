@@ -180,7 +180,7 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         def billing = Mock(StripeService)
         def currentTier = paid ? pro : starter
         def refreshed = PlatformUser.from(staleUser).tier(currentTier).subscriptionSyncedAt(Instant.now()).build()
-        def jwtBuilder = Jwt.withTokenValue('token').header('alg', 'RS256').subject(staleUser.email)
+        def jwtBuilder = Jwt.withTokenValue('token').header('alg', 'RS256').subject(userId.toString())
                 .claim('fingerprint', TokenHasher.hmacRaw('test-browser-secret'))
         if (claimedAuthorities != null) {
             jwtBuilder.claim('authorities', claimedAuthorities)
@@ -192,7 +192,7 @@ class StripeSubscriptionSynchronizationSpec extends Specification {
         def authentication = converter.convert(jwt)
 
         then:
-        1 * users.loadPlatformUserByEmail(staleUser.email) >> staleUser
+        1 * users.loadPlatformUserById(userId) >> staleUser
         1 * billing.synchronizeSubscriptionIfStale(staleUser) >> refreshed
         authentication.principal.is(refreshed)
         authentication.principal.tier.id == currentTier.id

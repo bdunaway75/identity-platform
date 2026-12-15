@@ -1,15 +1,21 @@
 package io.github.blakedunaway.authserver.integration.entity;
 
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import jakarta.persistence.AssociationOverride;
 import jakarta.persistence.AssociationOverrides;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,7 +28,11 @@ import java.util.Set;
 import java.util.UUID;
 
 @Entity
-@Table(name = "platform_user")
+@Table(name = "platform_user", uniqueConstraints = @UniqueConstraint(columnNames = {"provider", "provider_user_id"}))
+@AttributeOverrides({
+        @AttributeOverride(name = "email", column = @Column(name = "email")),
+        @AttributeOverride(name = "passwordHash", column = @Column(name = "password_hash"))
+})
 @AssociationOverrides({
         @AssociationOverride(
                 name = "authorities",
@@ -68,6 +78,13 @@ public class PlatformUserEntity extends AbstractUserEntity {
         );
         this.registeredClients = registeredClients;
     }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provider", nullable = false)
+    private PlatformUserProvider provider;
+
+    @Column(name = "provider_user_id")
+    private String providerUserId;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(

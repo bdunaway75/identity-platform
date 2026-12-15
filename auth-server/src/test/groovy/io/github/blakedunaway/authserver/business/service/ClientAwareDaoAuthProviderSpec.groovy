@@ -29,7 +29,7 @@ import spock.lang.Subject
 import java.time.Instant
 import java.time.LocalDateTime
 
-@Import([UserService, ClientAwareDaoAuthProvider, RegisteredClientService])
+@Import([UserService, PlatformUserTierService, ClientAwareDaoAuthProvider, RegisteredClientService])
 class ClientAwareDaoAuthProviderSpec extends TestSpec {
 
     @Autowired

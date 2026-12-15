@@ -37,19 +37,7 @@ public class PlatformCredentialValidator implements Validator {
 
     @Override
     public void validate(final Object target, @NonNull final Errors errors) {
-        validateForLogin((PlatformRegisterDto) target, errors);
-    }
-
-    public void validateForLogin(final PlatformRegisterDto platformRegisterDto, @NonNull final Errors errors) {
-        final boolean validCredentials = validateCredentials(platformRegisterDto, errors);
-        if (!validCredentials) {
-            return;
-        }
-
-        if (userService.loadPlatformUserByEmail(platformRegisterDto.getEmail()) == null) {
-            log.warn(resolveMessage("validation.email.notFound.log.platform", platformRegisterDto.getEmail()));
-            errors.rejectValue("email", "validation.email.notFound");
-        }
+        validateForSignUp((PlatformRegisterDto) target, errors);
     }
 
     public void validateForSignUp(final PlatformRegisterDto platformRegisterDto, @NonNull final Errors errors) {

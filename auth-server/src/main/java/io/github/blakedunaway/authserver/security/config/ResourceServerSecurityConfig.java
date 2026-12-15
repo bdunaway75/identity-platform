@@ -41,6 +41,7 @@ import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_COOKIE;
 import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_CLAIM;
@@ -62,8 +63,7 @@ public class ResourceServerSecurityConfig {
         http.securityMatcher("/platform/**")
             .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.OPTIONS, "/platform/**")
                                                .permitAll()
-                                               .requestMatchers("/platform/login",
-                                                                "/platform/subscription/checkout-return",
+                                               .requestMatchers("/platform/subscription/checkout-return",
                                                                 "/platform/subscription/portal-return",
                                                                 "/platform/signUp",
                                                                 "/platform/credentials-expired",
@@ -107,7 +107,13 @@ public class ResourceServerSecurityConfig {
                 throw new InvalidBearerTokenException("Fingerprint does not match.");
             }
 
-            PlatformUser platformUser = userService.loadPlatformUserByEmail(jwt.getSubject());
+            final UUID userId;
+            try {
+                userId = UUID.fromString(StringUtils.defaultString(jwt.getSubject()));
+            } catch (final IllegalArgumentException invalidSubject) {
+                throw new InvalidBearerTokenException("Invalid platform user ID.");
+            }
+            PlatformUser platformUser = userService.loadPlatformUserById(userId);
             if (platformUser == null) {
                 throw new UsernameNotFoundException("Authenticated platform user could not be resolved.");
             }
@@ -122,7 +128,7 @@ public class ResourceServerSecurityConfig {
                                   .map(SimpleGrantedAuthority::new)
                                   .forEach(authorities::add);
             }
-            return new PlatformUserJwtAuthenticationToken(jwt, authorities, platformUser.getEmail(), platformUser);
+            return new PlatformUserJwtAuthenticationToken(jwt, authorities, jwt.getSubject(), platformUser);
         };
     }
 

@@ -77,13 +77,13 @@ public class PlatformApiController {
             platformUser.replaceRegisteredClientAndValidateTier(registeredClientModels, requestedRegisteredClient);
 
             final RegisteredClientModel model = registeredClientService.saveRegisteredClient(requestedRegisteredClient);
-            userService.attachRegisteredClientToPlatformUser(platformUser.getEmail(), model.getId());
+            userService.attachRegisteredClientToPlatformUser(platformUser.getId(), model.getId());
             return ResponseEntity.ok(RegisteredClientResponse.fromCreatedModel(model));
         } catch (final ValidationException | IllegalArgumentException e) {
-            log.warn("Create client validation failed for platform user {}.", platformUser.getEmail(), e);
+            log.warn("Create client validation failed for platform user {}.", platformUser.getId(), e);
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (final Exception e) {
-            log.error("Create client failed unexpectedly for platform user {}.", platformUser.getEmail(), e);
+            log.error("Create client failed unexpectedly for platform user {}.", platformUser.getId(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -99,7 +99,7 @@ public class PlatformApiController {
 
         final PlatformUserDetailsReponse platformUserDetailsReponse =
                 PlatformUserDetailsReponse.from(registeredClients, platformUser.getTier())
-                                          .totalUsers(userService.getTotalUserCount(platformUser.getEmail()))
+                                          .totalUsers(userService.getTotalUserCount(platformUser.getId()))
                                           .isAdmin(platformUser.isPlatformAdmin())
                                           .build();
         return ResponseEntity.ok(platformUserDetailsReponse);
@@ -139,7 +139,7 @@ public class PlatformApiController {
                 );
 
         if (updatedClientUser == null) {
-            log.warn("Client user {} was not found or not owned by platform user {}.", clientUserId, platformUser.getEmail());
+            log.warn("Client user {} was not found or not owned by platform user {}.", clientUserId, platformUser.getId());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -166,12 +166,12 @@ public class PlatformApiController {
         try {
             updated = registeredClientMapper.registeredClientRequestToRegisteredClientModel(registeredClientRequest);
         } catch (final ValidationException | IllegalArgumentException e) {
-            log.warn("Registered client update validation failed for client {} by platform user {}.", registeredClientId, platformUser.getEmail(), e);
+            log.warn("Registered client update validation failed for client {} by platform user {}.", registeredClientId, platformUser.getId(), e);
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
 
         if (!platformUser.ownsRegisteredClientId(registeredClientId)) {
-            log.warn("Platform user {} attempted to update unowned registered client {}.", platformUser.getEmail(), registeredClientId);
+            log.warn("Platform user {} attempted to update unowned registered client {}.", platformUser.getId(), registeredClientId);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -180,7 +180,7 @@ public class PlatformApiController {
         );
         final RegisteredClientModel existingRegisteredClient = platformUser.findOwnedRegisteredClientById(clients, registeredClientId);
         if (existingRegisteredClient == null) {
-            log.warn("Registered client {} could not be resolved for platform user {} during update.", registeredClientId, platformUser.getEmail());
+            log.warn("Registered client {} could not be resolved for platform user {} during update.", registeredClientId, platformUser.getId());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -189,12 +189,12 @@ public class PlatformApiController {
             resolvedUpdatedRegisteredClient =
                     registeredClientService.previewUpdatedRegisteredClient(existingRegisteredClient, updated);
             if (resolvedUpdatedRegisteredClient == null) {
-                log.warn("Registered client {} preview update returned null for platform user {}.", registeredClientId, platformUser.getEmail());
+                log.warn("Registered client {} preview update returned null for platform user {}.", registeredClientId, platformUser.getId());
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
             platformUser.replaceRegisteredClientAndValidateTier(clients, resolvedUpdatedRegisteredClient);
         } catch (final ValidationException e) {
-            log.warn("Registered client {} update failed tier validation for platform user {}.", registeredClientId, platformUser.getEmail(), e);
+            log.warn("Registered client {} update failed tier validation for platform user {}.", registeredClientId, platformUser.getId(), e);
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
 
@@ -204,7 +204,7 @@ public class PlatformApiController {
                 registeredClientService.updateRegisteredClient(existingRegisteredClient, updated);
 
         if (savedUpdatedRegisteredClient == null) {
-            log.warn("Registered client {} update did not persist for platform user {}.", registeredClientId, platformUser.getEmail());
+            log.warn("Registered client {} update did not persist for platform user {}.", registeredClientId, platformUser.getId());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -217,7 +217,7 @@ public class PlatformApiController {
                                                           @PathVariable final UUID authTokenId) {
         return authTokenService.invalidateByIdAndRegisteredClientIds(authTokenId, platformUser.getRegisteredClientIds())
                ? ResponseEntity.noContent().build()
-               : logInvalidateTokenNotFound(authTokenId, platformUser.getEmail());
+               : logInvalidateTokenNotFound(authTokenId, platformUser.getId());
     }
 
     @PostMapping("/{registeredClientId}/tokens/invalidate")
@@ -226,7 +226,7 @@ public class PlatformApiController {
                                                                     @PathVariable final UUID registeredClientId) {
         if (!platformUser.ownsRegisteredClientId(registeredClientId)) {
             log.warn("Platform user {} attempted to invalidate tokens for unowned registered client {}.",
-                     platformUser.getEmail(),
+                     platformUser.getId(),
                      registeredClientId);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
@@ -248,7 +248,7 @@ public class PlatformApiController {
 
         final Set<RegisteredClientModel> ownedClients = registeredClientService.findRegisteredClientsByIds(platformUser.registeredClientIdsOrEmpty());
         if (!platformUser.ownsAnyClientIds(ownedClients, requestedClientIds)) {
-            log.warn("Platform user {} requested recent activity for unowned or unknown client ids {}.", platformUser.getEmail(), requestedClientIds);
+            log.warn("Platform user {} requested recent activity for unowned or unknown client ids {}.", platformUser.getId(), requestedClientIds);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
 
@@ -271,8 +271,8 @@ public class PlatformApiController {
     }
 
     private ResponseEntity<Void> logInvalidateTokenNotFound(final UUID authTokenId,
-                                                            final String platformUserEmail) {
-        log.warn("Platform user {} attempted to invalidate unknown or unowned auth token {}.", platformUserEmail, authTokenId);
+                                                            final UUID platformUserId) {
+        log.warn("Platform user {} attempted to invalidate unknown or unowned auth token {}.", platformUserId, authTokenId);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 

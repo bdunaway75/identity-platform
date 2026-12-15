@@ -1,6 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,8 +13,6 @@
     <script src="/auth-forms.js" defer></script>
 </head>
 <body class="auth-page">
-<c:set var="isPlatformFlow" value="${not empty platformRegisterDto}" />
-<c:set var="modelName" value="${isPlatformFlow ? 'platformRegisterDto' : 'registerDto'}" />
 <c:set var="loginAction" value="${isPlatformFlow ? '/platform/login' : '/login'}" />
 <c:set var="signUpHref" value="${isPlatformFlow ? '/platform/signUp' : '/signUp'}" />
 <c:set var="resolvedClientId" value="${not empty registerDto.clientId ? registerDto.clientId : param.client_id}" />
@@ -25,7 +23,10 @@
 </c:if>
 <c:set var="hasAuthMessage" value="${not empty param.message}" />
 <div class="auth-shell">
-    <form:form cssClass="auth-card" method="post" action="${loginAction}" modelAttribute="${modelName}" autocomplete="on">
+    <form class="auth-card" method="post" action="${loginAction}" autocomplete="on">
+        <c:if test="${not empty _csrf}">
+            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+        </c:if>
         <div class="auth-content">
             <div class="auth-header">
                 <h1 class="auth-title">Welcome back</h1>
@@ -35,29 +36,43 @@
                 <c:if test="${not isPlatformFlow and not empty resolvedClientId}">
                 <div class="auth-meta">
                     Client:
-                    ${resolvedClientId}
+                    <c:out value="${resolvedClientId}" />
                 </div>
                 </c:if>
             </div>
 
             <c:if test="${hasAuthMessage}">
             <div class="auth-notice" aria-live="polite">
-                ${param.message}
+                <c:out value="${param.message}" />
             </div>
             </c:if>
 
-            <form:errors path="*" element="div" cssClass="auth-error-list" />
+            <c:if test="${isPlatformFlow and not empty param.error}">
+                <div class="auth-error-list" role="alert"><c:out value="${param.error}" /></div>
+            </c:if>
+
+            <c:if test="${isPlatformFlow and param.googleError eq 'true'}">
+                <div class="auth-error-list" role="alert">Google sign-in failed. Please try again.</div>
+            </c:if>
 
             <c:if test="${not isPlatformFlow}">
-            <form:hidden path="clientId" value="${resolvedClientId}" />
+                <spring:hasBindErrors name="registerDto">
+                    <div class="auth-error-list" role="alert">
+                        <c:forEach items="${errors.allErrors}" var="error">
+                            <div><spring:message message="${error}" htmlEscape="true" /></div>
+                        </c:forEach>
+                    </div>
+                </spring:hasBindErrors>
+                <input type="hidden" name="clientId" value="<c:out value='${resolvedClientId}' />" />
             </c:if>
 
             <div class="auth-field">
                 <label class="auth-label" for="email">Email</label>
-                <form:input
-                        path="email"
+                <input
+                        name="email"
+                        value="<c:out value='${registerDto.email}' />"
                         id="email"
-                        cssClass="auth-input"
+                        class="auth-input"
                         type="email"
                         autocomplete="username"
                         placeholder="you@example.com"
@@ -68,10 +83,11 @@
 
             <div class="auth-field">
                 <label class="auth-label" for="password">Password</label>
-                <form:password
-                        path="password"
+                <input
+                        type="password"
+                        name="password"
                         id="password"
-                        cssClass="auth-input"
+                        class="auth-input"
                         autocomplete="current-password"
                         placeholder="At least 8 characters"
                         minlength="8"
@@ -84,6 +100,14 @@
                 <button class="auth-button" type="submit" data-submitting-label="Signing in...">Continue</button>
             </div>
 
+            <c:if test="${isPlatformFlow}">
+                <div class="auth-login-separator">or</div>
+                <a class="auth-google-button" href="/oauth2/authorization/google">
+                    <img src="/images/google-g.png" width="20" alt="" />
+                    Sign in with Google
+                </a>
+            </c:if>
+
             <div class="auth-divider"></div>
 
             <div class="auth-footer">
@@ -91,7 +115,7 @@
                 <a href="${signUpHref}">Create one here</a>
             </div>
         </div>
-    </form:form>
+    </form>
 </div>
 </body>
 </html>

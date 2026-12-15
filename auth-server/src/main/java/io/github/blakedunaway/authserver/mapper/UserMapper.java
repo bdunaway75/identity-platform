@@ -3,7 +3,6 @@ package io.github.blakedunaway.authserver.mapper;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.user.ClientRegisterDto;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
-import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.integration.entity.AuthorityEntity;
@@ -11,7 +10,6 @@ import io.github.blakedunaway.authserver.integration.entity.ClientUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientEntity;
-import io.github.blakedunaway.authserver.util.AuthorityUtility;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -55,6 +53,7 @@ public class UserMapper {
 
     public PlatformUser platformUserEntityToPlatformUser(final PlatformUserEntity platformUserEntity) {
         return PlatformUser.from(platformUserEntity.getUserId())
+                           .provider(platformUserEntity.getProvider(), platformUserEntity.getProviderUserId())
                            .expired(platformUserEntity.isExpired())
                            .credentialsExpired(platformUserEntity.isCredentialsExpired())
                            .authorities(authorities -> authorities.addAll(platformUserEntity.getAuthorities()
@@ -127,6 +126,8 @@ public class UserMapper {
                                                                              platformUser.isLocked(),
                                                                              platformUser.isExpired(),
                                                                              platformUser.isCredentialsExpired());
+        platformUserEntity.setProvider(platformUser.getProvider());
+        platformUserEntity.setProviderUserId(platformUser.getProviderUserId());
         platformUserEntity.setTier(platformUserTierToPlatformUserTierEntity(platformUser.getTier()));
         platformUserEntity.setSubscriptionSyncedAt(platformUser.getSubscriptionSyncedAt());
         return platformUserEntity;
@@ -191,21 +192,6 @@ public class UserMapper {
                          .createdAt(LocalDateTime.now())
                          .passwordHash(passwordEncoder.encode(clientRegisterDto.getPassword()))
                          .build();
-    }
-
-    public PlatformUser platformRegisterDtoToPlatformUser(final PlatformRegisterDto platformRegisterDto) {
-        return PlatformUser.from(platformRegisterDto.getEmail())
-                           .email(platformRegisterDto.getEmail())
-                           .registeredClientIds(Set::clear)
-                           .authorities(authorities -> authorities.add(Authority.from(AuthorityUtility.ROLE_PLATFORM_USER)))
-                           .expired(false)
-                           .credentialsExpired(false)
-                           .verified(false)
-                           .userAttributes(new LinkedHashMap<>())
-                           .updatedAt(LocalDateTime.now())
-                           .createdAt(LocalDateTime.now())
-                           .passwordHash(passwordEncoder.encode(platformRegisterDto.getPassword()))
-                           .build();
     }
 
 }
