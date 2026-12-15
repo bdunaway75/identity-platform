@@ -7,9 +7,6 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.SignedJWT;
 import com.stripe.StripeClient;
-import jakarta.servlet.http.Cookie;
-import io.github.blakedunaway.authserver.security.token.TokenHasher;
-import io.github.blakedunaway.billing.service.StripeService;
 import io.github.blakedunaway.authserver.business.api.dto.request.RegisteredClientRequest;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
@@ -19,10 +16,9 @@ import io.github.blakedunaway.authserver.business.model.user.ClientUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.EmailService;
+import io.github.blakedunaway.authserver.business.service.SigningKeyStore;
 import io.github.blakedunaway.authserver.business.service.UserService;
-import io.github.blakedunaway.config.Application;
 import io.github.blakedunaway.authserver.config.redis.RedisStore;
-import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientEntity;
 import io.github.blakedunaway.authserver.integration.entity.RegisteredClientScopeEntity;
@@ -33,6 +29,9 @@ import io.github.blakedunaway.authserver.integration.repository.jpa.RegisterClie
 import io.github.blakedunaway.authserver.integration.repository.jpa.RegisteredClientScopeJpaRepository;
 import io.github.blakedunaway.authserver.mapper.RegisteredClientMapper;
 import io.github.blakedunaway.authserver.mapper.TokenSettingsMapper;
+import io.github.blakedunaway.authserver.security.token.TokenHasher;
+import io.github.blakedunaway.billing.service.StripeService;
+import io.github.blakedunaway.config.Application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +46,9 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
@@ -60,6 +61,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -88,8 +90,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -156,6 +158,12 @@ public class SecurityFlowIntegrationTest {
     private JwtEncoder jwtEncoder;
 
     @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @Autowired
+    private SigningKeyStore signingKeyStore;
+
+    @Autowired
     private SigningKeyRepository signingKeyRepository;
 
     @MockitoBean
@@ -177,6 +185,56 @@ public class SecurityFlowIntegrationTest {
     private EmailService emailService;
 
     private final Map<String, Object> redisValues = new HashMap<>();
+
+    @Test
+    @Transactional
+    void signsWithOneOfTwoActiveRs256KeysWhenNoKeyIdIsRequested() {
+        signingKeyStore.save(signingKeyStore.createSigningKey());
+        final List<String> activeKeyIds = signingKeyRepository.findByStatus(SigningKeyStatus.ACTIVE)
+                                                              .stream().map(key -> key.getKid()).toList();
+        assertThat(activeKeyIds).hasSize(2);
+
+        final Jwt token = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(SignatureAlgorithm.RS256).build(),
+                JwtClaimsSet.builder().subject("multiple-active-keys").build()));
+
+        assertThat((String) token.getHeaders().get("kid")).isIn(activeKeyIds);
+        assertThat(jwtDecoder.decode(token.getTokenValue()).getSubject()).isEqualTo("multiple-active-keys");
+    }
+
+    @Test
+    @Transactional
+    void signingKeyRotationIsVisibleWithoutRebuildingEncoderOrDecoder() throws Exception {
+        final Instant now = Instant.now();
+        final JwtEncoderParameters parameters = JwtEncoderParameters.from(
+                JwsHeader.with(SignatureAlgorithm.RS256).build(),
+                JwtClaimsSet.builder().subject("key-rotation-test")
+                            .issuedAt(now).expiresAt(now.plusSeconds(300)).build());
+        final Jwt beforeRotation = jwtEncoder.encode(parameters);
+
+        signingKeyStore.rotateSigningKeys();
+
+        final Jwt afterRotation = jwtEncoder.encode(parameters);
+        assertThat(afterRotation.getHeaders().get("kid"))
+                .isNotEqualTo(beforeRotation.getHeaders().get("kid"));
+        assertThat(jwtDecoder.decode(beforeRotation.getTokenValue()).getSubject())
+                .isEqualTo("key-rotation-test");
+        assertThat(jwtDecoder.decode(afterRotation.getTokenValue()).getSubject())
+                .isEqualTo("key-rotation-test");
+
+        final MvcResult response = mockMvc.perform(get("/oauth2/jwks"))
+                                         .andExpect(status().isOk()).andReturn();
+        final JsonNode publishedKeys = JSON_OBJECT_MAPPER.readTree(
+                response.getResponse().getContentAsString()).get("keys");
+        final Set<String> publishedKeyIds = new LinkedHashSet<>();
+        for (final JsonNode key : publishedKeys) {
+            publishedKeyIds.add(key.get("kid").asText());
+            assertThat(key.has("d")).isFalse();
+        }
+        assertThat(publishedKeyIds).contains(
+                (String) beforeRotation.getHeaders().get("kid"),
+                (String) afterRotation.getHeaders().get("kid"));
+    }
 
     @BeforeEach
     void setUpRedisStore() {
