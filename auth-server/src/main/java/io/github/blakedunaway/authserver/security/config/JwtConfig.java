@@ -30,9 +30,10 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.concurrent.ThreadLocalRandom;
 
-import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_COOKIE;
 import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_CLAIM;
+import static io.github.blakedunaway.authserver.util.AuthenticationUtility.FINGERPRINT_COOKIE;
 
 @Configuration
 public class JwtConfig {
@@ -44,6 +45,7 @@ public class JwtConfig {
         return AuthorizationServerSettings.builder().issuer(issuer).build();
     }
 
+    // calling signingKeyStore.jwkSource() allows for the keys to be dynamically selected, each retrieval triggers a fresh query to shoot off.
     @Bean
     JWKSource<SecurityContext> javaWebKeySource(final SigningKeyStore signingKeyStore) {
         return signingKeyStore.jwkSource();
@@ -51,13 +53,19 @@ public class JwtConfig {
 
     @Bean
     @Primary
-    JwtDecoder jwtSelfVerifier(final JWKSource<SecurityContext> jwkSource) {
-        return OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource);
+    JwtDecoder javaWebTokenDecoder(final JWKSource<SecurityContext> javaWebKeySource) {
+        return OAuth2AuthorizationServerConfiguration.jwtDecoder(javaWebKeySource);
     }
 
     @Bean
-    JwtEncoder javaWebTokenEncoder(final JWKSource<SecurityContext> javaWebKeySource) {
-        return new NimbusJwtEncoder(javaWebKeySource);
+    JwtEncoder javaWebTokenEncoder(final SigningKeyStore signingKeyStore) {
+        final NimbusJwtEncoder encoder = new NimbusJwtEncoder(signingKeyStore.jwkSource(true));
+        encoder.setJwkSelector(jwks -> {
+            final int index = ThreadLocalRandom.current().nextInt(jwks.size());
+            return jwks.get(index);
+        });
+
+        return encoder;
     }
 
     @Bean
@@ -97,4 +105,5 @@ public class JwtConfig {
             }
         };
     }
+
 }

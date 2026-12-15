@@ -55,6 +55,10 @@ public class SigningKey {
                          .build();
     }
 
+    public boolean isActive() {
+        return this.getStatus() == SigningKeyStatus.ACTIVE;
+    }
+
     @Getter
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static class Builder {

@@ -9,11 +9,11 @@ import com.nimbusds.jose.proc.SecurityContext;
 import io.github.blakedunaway.authserver.business.model.SigningKey;
 import io.github.blakedunaway.authserver.business.model.enums.SigningKeyStatus;
 import io.github.blakedunaway.authserver.integration.repository.gateway.SigningKeyRepository;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import jakarta.annotation.PostConstruct;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -34,6 +34,47 @@ public class SigningKeyStore {
 
     private final SigningKeyRepository signingKeyRepository;
 
+    public JWKSource<SecurityContext> jwkSource() {
+        return jwkSource(false);
+    }
+
+    public JWKSource<SecurityContext> jwkSource(final boolean activeOnly) {
+        return (selector, ctx) -> {
+            final List<SigningKeyStatus> statuses = activeOnly
+                                                   ? List.of(SigningKeyStatus.ACTIVE)
+                                                   : List.of(SigningKeyStatus.ACTIVE, SigningKeyStatus.INACTIVE);
+            final List<com.nimbusds.jose.jwk.JWK> jwks = signingKeyRepository.findAllByStatusIn(statuses).stream()
+                                                                    .sorted(Comparator.comparing(SigningKey::getCreatedAt).reversed())
+                                                                    .map(SigningKeyStore::toRsaKey)
+                                                                    .collect(Collectors.toUnmodifiableList());
+            if (jwks.isEmpty()) {
+                return List.of();
+            }
+
+            return selector.select(new JWKSet(jwks));
+        };
+    }
+
+    private static RSAKey toRsaKey(final SigningKey signingKey) {
+        try {
+            final KeyFactory kf = KeyFactory.getInstance("RSA");
+            final RSAPublicKey pub = (RSAPublicKey) kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(signingKey.getPublicKey())));
+            final RSAPrivateKey pri = signingKey.getStatus() == SigningKeyStatus.INACTIVE
+                                      ? null
+                                      : (RSAPrivateKey) kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder()
+                                                                                                         .decode(signingKey.getPrivateKey())));
+            final RSAKey.Builder rBuilder = new RSAKey.Builder(pub).keyUse(KeyUse.SIGNATURE)
+                                                                   .algorithm(new Algorithm(signingKey.getAlgorithm()))
+                                                                   .keyID(signingKey.getKid());
+            if (pri != null) {
+                return rBuilder.privateKey(pri).build();
+            }
+            return rBuilder.build();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Bad key material for kid :" + signingKey.getKid(), ex);
+        }
+    }
+
     @PostConstruct
     public void ensureActiveKey() {
         if (signingKeyRepository.findByStatus(SigningKeyStatus.ACTIVE).isEmpty()) {
@@ -50,22 +91,6 @@ public class SigningKeyStore {
                          .signingKeyStatus(SigningKeyStatus.ACTIVE)
                          .createdAt(LocalDateTime.now())
                          .build();
-    }
-
-    public JWKSource<SecurityContext> jwkSource() {
-        return (selector, ctx) -> {
-            final List<com.nimbusds.jose.jwk.JWK> jwks = signingKeyRepository.findAllByStatusIn(List.of(SigningKeyStatus.ACTIVE,
-                                                                                                        SigningKeyStatus.INACTIVE))
-                                                                             .stream()
-                                                                             .sorted(Comparator.comparing(SigningKey::getCreatedAt).reversed())
-                                                                             .map(this::toRsaKey)
-                                                                             .collect(Collectors.toUnmodifiableList());
-            if (jwks.isEmpty()) {
-                return List.of();
-            }
-
-            return selector.select(new JWKSet(jwks));
-        };
     }
 
     public SigningKey save(final SigningKey signingKey) {
@@ -94,25 +119,6 @@ public class SigningKeyStore {
             return kpg.generateKeyPair();
         } catch (Exception e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    private RSAKey toRsaKey(final SigningKey signingKey) {
-        try {
-            final KeyFactory kf = KeyFactory.getInstance("RSA");
-            final RSAPublicKey pub = (RSAPublicKey) kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(signingKey.getPublicKey())));
-            final RSAPrivateKey pri = signingKey.getStatus() == SigningKeyStatus.INACTIVE
-                                ? null
-                                : (RSAPrivateKey) kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(signingKey.getPrivateKey())));
-            final RSAKey.Builder rBuilder = new RSAKey.Builder(pub).keyUse(KeyUse.SIGNATURE)
-                                                             .algorithm(new Algorithm(signingKey.getAlgorithm()))
-                                                             .keyID(signingKey.getKid());
-            if (pri != null) {
-                return rBuilder.privateKey(pri).build();
-            }
-            return rBuilder.build();
-        } catch (Exception ex) {
-            throw new IllegalStateException("Bad key material for kid :" + signingKey.getKid(), ex);
         }
     }
 
