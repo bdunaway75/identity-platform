@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -69,6 +70,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.core.task.SyncTaskExecutor;
+import org.springframework.scheduling.annotation.AsyncConfigurer;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -84,6 +88,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.interfaces.RSAPrivateKey;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -102,7 +107,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -117,7 +125,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
+@Import(SecurityFlowIntegrationTest.SynchronousTasks.class)
 public class SecurityFlowIntegrationTest {
+
+    static class SynchronousTasks implements AsyncConfigurer {
+        @Override
+        public SyncTaskExecutor getAsyncExecutor() {
+            return new SyncTaskExecutor();
+        }
+    }
 
     @Test
     void platformFrontendCanSendCredentialsToTokenEndpoint() throws Exception {
@@ -274,6 +290,9 @@ public class SecurityFlowIntegrationTest {
         when(stripeService.synchronizeSubscriptionIfStale(any(PlatformUser.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         redisValues.clear();
+        when(redisStore.putIfAbsent(anyString(), any(), any())).thenAnswer(invocation ->
+                redisValues.putIfAbsent(invocation.getArgument(0), invocation.getArgument(1)) == null);
+        when(redisStore.removeIfEqual(anyString(), anyString())).thenCallRealMethod();
         when(redisStore.get(anyString())).thenAnswer(invocation -> redisValues.get(invocation.getArgument(0, String.class)));
         doAnswer(invocation -> {
             redisValues.put(invocation.getArgument(0, String.class), invocation.getArgument(1));
@@ -608,6 +627,77 @@ public class SecurityFlowIntegrationTest {
             mockMvc.perform(get(path).param("error", "invalid_request").accept("text/html"))
                    .andExpect(model().attribute("frontendOrigin", "http://localhost:9999/frontend"));
         }
+    }
+
+    @Test
+    void passwordResetIsSingleUseAndRejectsDuplicateRequests() throws Exception {
+        final String email = uniqueEmail("reset");
+        savePlatformUser(email, "Password123!");
+        final String code = requestResetCode(email);
+        verify(redisStore).putIfAbsent(anyString(), anyString(), eq(Duration.ofMinutes(5)));
+        assertThat(redisValues).hasSize(1).doesNotContainValue(code);
+        requestPasswordReset(email.toUpperCase(java.util.Locale.ROOT));
+        verify(emailService).sendTemplateEmail(anyString(), anyString(), anyString(), any());
+        mockMvc.perform(get("/platform/reset-password").param("code", code))
+               .andExpect(view().name("reset-password")).andExpect(model().attribute("ttlMinutes", 5L));
+        mockMvc.perform(post("/platform/reset-password").with(csrf()).param("code", code)
+                .param("password", "NewPassword123!").param("confirmPassword", "Mismatch"))
+               .andExpect(model().attributeHasErrors("credentials"));
+        mockMvc.perform(post("/platform/reset-password").with(csrf()).param("code", code + "invalid")
+                .param("password", "NewPassword123!").param("confirmPassword", "NewPassword123!"))
+               .andExpect(model().attribute("invalidLink", true));
+        mockMvc.perform(post("/platform/reset-password").with(csrf()).param("code", code)
+                .param("password", "NewPassword123!").param("confirmPassword", "NewPassword123!"))
+               .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/platform/login?message=")));
+        assertThat(redisValues).isEmpty();
+        assertThat(passwordEncoder.matches("NewPassword123!", userService.loadPlatformUserByEmail(email).getPasswordHash())).isTrue();
+        mockMvc.perform(post("/platform/reset-password").with(csrf()).param("code", code)
+                .param("password", "OtherPassword123!").param("confirmPassword", "OtherPassword123!"))
+               .andExpect(model().attribute("invalidLink", true));
+    }
+
+    @Test
+    void expiredResetLinksCannotChangePasswords() throws Exception {
+        final String email = uniqueEmail("expired");
+        savePlatformUser(email, "Password123!");
+        final String code = requestResetCode(email);
+        redisValues.clear();
+        mockMvc.perform(get("/platform/reset-password").param("code", code))
+               .andExpect(model().attribute("invalidLink", true));
+        mockMvc.perform(post("/platform/reset-password").with(csrf()).param("code", code)
+                .param("password", "NewPassword123!").param("confirmPassword", "NewPassword123!"))
+               .andExpect(model().attribute("invalidLink", true));
+        assertThat(passwordEncoder.matches("Password123!", userService.loadPlatformUserByEmail(email).getPasswordHash())).isTrue();
+        requestPasswordReset(email);
+    }
+
+    @Test
+    void passwordResetShowsTheSameConfirmationForExternalAndUnknownEmailsWithoutSendingMail() throws Exception {
+        final String email = uniqueEmail("external");
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        requestPasswordReset(email);
+        requestPasswordReset(uniqueEmail("unknown"));
+        verifyNoInteractions(emailService);
+        assertThat(redisValues).isEmpty();
+    }
+
+    private void requestPasswordReset(final String email) throws Exception {
+        mockMvc.perform(post("/platform/forgot-password").with(csrf()).param("email", email))
+               .andExpect(status().isOk())
+               .andExpect(view().name("forgot-password"))
+               .andExpect(model().attribute("requested", true))
+               .andExpect(model().attribute("ttlMinutes", 5L))
+               .andExpect(model().attributeDoesNotExist("provider", "accountNotFound", "pending"));
+    }
+
+    private String requestResetCode(final String email) throws Exception {
+        requestPasswordReset(email);
+        final ArgumentCaptor<Map<String, Object>> data = ArgumentCaptor.captor();
+        verify(emailService).sendTemplateEmail(eq(email), anyString(), eq("password-reset-email.ftlh"), data.capture());
+        assertThat(data.getValue().get("ttlMinutes")).isEqualTo(5L);
+        final String url = (String) data.getValue().get("resetUrl");
+        assertThat(url).startsWith("http://localhost:8080/platform/reset-password?code=");
+        return UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("code");
     }
 
     @Test
