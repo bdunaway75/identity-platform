@@ -1,10 +1,10 @@
-package io.github.blakedunaway.authserver.security.provider;
+package io.github.blakedunaway.authserver.business.service;
 
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
-import io.github.blakedunaway.authserver.business.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -27,7 +27,11 @@ public class PlatformOidcUserService implements OAuth2UserService<OidcUserReques
         final PlatformUserProvider provider = PlatformUserProvider.valueOf(
                 request.getClientRegistration().getRegistrationId().toUpperCase(Locale.ROOT));
         final String providerUserId = request.getIdToken().getSubject();
-        final PlatformUser user = userService.getOrCreatePlatformUser(provider, providerUserId);
+        final String email = request.getIdToken().getEmail();
+        if (StringUtils.isBlank(email) || !Boolean.TRUE.equals(request.getIdToken().getEmailVerified())) {
+            throw new OAuth2AuthenticationException("verified_email_required");
+        }
+        final PlatformUser user = userService.getOrCreatePlatformUser(email, provider, providerUserId);
         if (user.isLocked() || user.isExpired() || !user.isVerified()) {
             throw new OAuth2AuthenticationException("access_denied");
         }

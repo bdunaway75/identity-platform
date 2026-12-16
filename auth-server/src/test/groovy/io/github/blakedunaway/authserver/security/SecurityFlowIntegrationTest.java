@@ -14,6 +14,7 @@ import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.enums.MetaDataKeys;
 import io.github.blakedunaway.authserver.business.model.enums.SigningKeyStatus;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
+import io.github.blakedunaway.authserver.business.model.user.ExternalPlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.service.EmailService;
@@ -46,7 +47,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import io.github.blakedunaway.authserver.security.provider.PlatformOidcUserService;
+import io.github.blakedunaway.authserver.business.service.PlatformOidcUserService;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -284,6 +285,24 @@ public class SecurityFlowIntegrationTest {
     }
 
     @Test
+    void platformSignupReportsTheRegisteredProviderRegardlessOfEmailCase() throws Exception {
+        final String internal = uniqueEmail("internal");
+        final String external = uniqueEmail("external");
+        savePlatformUser(internal, "Password123!");
+        userService.getOrCreatePlatformUser(external, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+
+        for (final String email : List.of(internal, external)) {
+            mockMvc.perform(post("/platform/signUp").with(csrf())
+                    .param("email", email.toUpperCase(java.util.Locale.ROOT))
+                    .param("password", "Password123!")
+                    .param("confirmPassword", "Password123!"))
+                   .andExpect(view().name("signUp"))
+                   .andExpect(model().attributeHasFieldErrorCode("platformRegisterDto", "email",
+                           email.equals(internal) ? "validation.email.duplicate" : "validation.email.provider"));
+        }
+    }
+
+    @Test
     void platformSignupRequiresMatchingPasswordConfirmation() throws Exception {
         final String email = uniqueEmail("confirm-platform-password");
         for (final String confirmation : List.of("", "DifferentPassword123!")) {
@@ -480,16 +499,22 @@ public class SecurityFlowIntegrationTest {
     @Transactional
     void googleLoginKeepsAccountsSeparateAndRespectsLocalLocks() {
         final String subject = UUID.randomUUID().toString();
-        final PlatformUser first = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject);
-        final PlatformUser other = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        final String email = uniqueEmail("google");
+        final PlatformUser first = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
+        final PlatformUser other = userService.getOrCreatePlatformUser(uniqueEmail("other"), PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
         assertThat(other.getId()).isNotEqualTo(first.getId());
-        assertThat(userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject).getId()).isEqualTo(first.getId());
-        userService.savePlatformUser(PlatformUser.from(first).locked(true).build());
+        assertThat(first).isInstanceOf(ExternalPlatformUser.class);
+        final PlatformUser returning = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
+        assertThat(returning).isInstanceOf(ExternalPlatformUser.class);
+        assertThat(returning.getId()).isEqualTo(first.getId());
+        final PlatformUser locked = PlatformUser.from(returning).locked(true).build();
+        assertThat(locked).isInstanceOf(ExternalPlatformUser.class);
+        userService.savePlatformUser(locked);
 
         final Instant now = Instant.now();
         final OidcUserRequest login = new OidcUserRequest(registrations.findByRegistrationId("google"),
                 new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access", now, now.plusSeconds(300)),
-                new OidcIdToken("id-token", now, now.plusSeconds(300), Map.of("sub", subject)));
+                new OidcIdToken("id-token", now, now.plusSeconds(300), Map.of("sub", subject, "email", email, "email_verified", true)));
         assertThatThrownBy(() -> oidcUsers.loadUser(login)).isInstanceOf(OAuth2AuthenticationException.class);
     }
 
@@ -537,8 +562,101 @@ public class SecurityFlowIntegrationTest {
                 (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT");
         final PlatformUser user = userService.loadPlatformUserByEmail(email);
         assertThat(user.getProvider()).isEqualTo(PlatformUserProvider.INTERNAL);
-        assertThat(user.getProviderUserId()).isNull();
+        assertThat(user).isExactlyInstanceOf(PlatformUser.class);
         assertThat(context.getAuthentication().getName()).isEqualTo(user.getId().toString());
+    }
+
+    private MvcResult googleCallback(final MockHttpSession session, final String email, final String subject) throws Exception {
+        final MvcResult start = mockMvc.perform(get("/oauth2/authorization/google").session(session))
+                                       .andExpect(status().is3xxRedirection()).andReturn();
+        final UriComponents google = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build(true);
+        assertThat(google.getHost()).isEqualTo("accounts.google.com");
+        assertThat(java.net.URLDecoder.decode(google.getQueryParams().getFirst("scope"), StandardCharsets.UTF_8).split(" "))
+                .containsExactlyInAnyOrder("openid", "email", "profile");
+        assertThat(java.net.URLDecoder.decode(google.getQueryParams().getFirst("redirect_uri"), StandardCharsets.UTF_8))
+                .isEqualTo("http://localhost:8080/oauth2/callback/google");
+
+        when(googleTokens.getTokenResponse(any())).thenReturn(OAuth2AccessTokenResponse.withToken("google-access")
+                .tokenType(OAuth2AccessToken.TokenType.BEARER).scopes(Set.of("openid", "email", "profile"))
+                .additionalParameters(Map.of("id_token", "google-id")).build());
+        when(googleDecoders.createDecoder(any())).thenReturn(token -> Jwt.withTokenValue(token)
+                .header("alg", "RS256").subject(subject).claim("email", email).claim("email_verified", true)
+                .issuer("https://accounts.google.com")
+                .audience(List.of("test-google")).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300))
+                .claim("nonce", google.getQueryParams().getFirst("nonce")).build());
+        return mockMvc.perform(get("/oauth2/callback/google").session(session)
+                .param("code", "google-code").param("state", java.net.URLDecoder.decode(
+                        google.getQueryParams().getFirst("state"), StandardCharsets.UTF_8)))
+                .andExpect(status().is3xxRedirection()).andReturn();
+    }
+
+    @Test
+    void googleCannotClaimAnInternalEmail() throws Exception {
+        final String email = uniqueEmail("internal");
+        savePlatformUser(email, "Password123!");
+        final MockHttpSession session = new MockHttpSession();
+        final MvcResult result = googleCallback(session, email.toUpperCase(java.util.Locale.ROOT), UUID.randomUUID().toString());
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(
+                "/platform/login?error=This%20email%20is%20already%20registered.%20Sign%20in%20with%20email%20and%20password.");
+        assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+        assertThat(userService.loadPlatformUserByEmail(email).getProvider()).isEqualTo(PlatformUserProvider.INTERNAL);
+    }
+
+    @Test
+    void errorPagesUseTheConfiguredFrontendOriginForNavigation() throws Exception {
+        for (final String path : List.of("/error", "/oauth-error")) {
+            mockMvc.perform(get(path).param("error", "invalid_request").accept("text/html"))
+                   .andExpect(model().attribute("frontendOrigin", "http://localhost:9999/frontend"));
+        }
+    }
+
+    @Test
+    void passwordLoginDirectsExternalUsersToTheirProvider() throws Exception {
+        final String email = uniqueEmail("external");
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        final MockHttpSession session = new MockHttpSession();
+        final MvcResult result = mockMvc.perform(post("/platform/login").session(session).with(csrf())
+                .param("email", email).param("password", "Password123!"))
+               .andExpect(status().is3xxRedirection())
+               .andExpect(header().string("Location", "/platform/login?error=This%20email%20is%20already%20registered.%20Sign%20in%20with%20Google."))
+               .andReturn();
+        mockMvc.perform(get(java.net.URI.create(result.getResponse().getRedirectedUrl())).session(session).accept("text/html"))
+               .andExpect(status().isOk())
+               .andExpect(view().name("login"))
+               .andExpect(model().attribute("isPlatformFlow", true));
+        assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+    }
+
+    @Test
+    void googleRequiresTheRegisteredSubjectAndEmailTogether() throws Exception {
+        final String email = uniqueEmail("external");
+        final String subject = UUID.randomUUID().toString();
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
+        final MockHttpSession session = new MockHttpSession();
+        final MvcResult result = googleCallback(session, email, UUID.randomUUID().toString());
+        assertThat(result.getResponse().getRedirectedUrl()).startsWith("/platform/login?error=");
+        assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+        final String otherEmail = uniqueEmail("different");
+        assertThatThrownBy(() -> userService.getOrCreatePlatformUser(otherEmail, PlatformUserProvider.GOOGLE, subject))
+                .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+        assertThat(userService.loadPlatformUserByEmail(otherEmail)).isNull();
+        assertThat(userService.loadPlatformUserByEmail(email)).isInstanceOfSatisfying(ExternalPlatformUser.class,
+                external -> assertThat(external.getProviderUserId()).isEqualTo(subject));
+    }
+
+    @Test
+    void oidcRequiresVerifiedEmailBeforeCreatingAnAccount() {
+        final Instant now = Instant.now();
+        final String email = uniqueEmail("unverified");
+        final String subject = UUID.randomUUID().toString();
+        for (final Map<String, Object> claims : List.of(Map.<String, Object>of("sub", subject),
+                Map.<String, Object>of("sub", subject, "email", email, "email_verified", false))) {
+            final OidcUserRequest login = new OidcUserRequest(registrations.findByRegistrationId("google"),
+                    new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access", now, now.plusSeconds(300)),
+                    new OidcIdToken("id-token", now, now.plusSeconds(300), claims));
+            assertThatThrownBy(() -> oidcUsers.loadUser(login)).isInstanceOf(OAuth2AuthenticationException.class);
+        }
+        assertThat(userService.loadPlatformUserByEmail(email)).isNull();
     }
 
     @Test
@@ -553,25 +671,8 @@ public class SecurityFlowIntegrationTest {
                 .queryParam("code_challenge", sha256Base64Url(verifier)).queryParam("code_challenge_method", "S256"))
                .andExpect(status().is3xxRedirection());
 
-        final MvcResult start = mockMvc.perform(get("/oauth2/authorization/google").session(session))
-                                       .andExpect(status().is3xxRedirection()).andReturn();
-        final UriComponents google = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build(true);
-        assertThat(google.getHost()).isEqualTo("accounts.google.com");
-        assertThat(google.getQueryParams().getFirst("scope")).isEqualTo("openid");
-        assertThat(java.net.URLDecoder.decode(google.getQueryParams().getFirst("redirect_uri"), StandardCharsets.UTF_8))
-                .isEqualTo("http://localhost:8080/oauth2/callback/google");
-
-        when(googleTokens.getTokenResponse(any())).thenReturn(OAuth2AccessTokenResponse.withToken("google-access")
-                .tokenType(OAuth2AccessToken.TokenType.BEARER).scopes(Set.of("openid"))
-                .additionalParameters(Map.of("id_token", "google-id")).build());
-        when(googleDecoders.createDecoder(any())).thenReturn(token -> Jwt.withTokenValue(token)
-                .header("alg", "RS256").subject(subject).issuer("https://accounts.google.com")
-                .audience(List.of("test-google")).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300))
-                .claim("nonce", google.getQueryParams().getFirst("nonce")).build());
-        final MvcResult callback = mockMvc.perform(get("/oauth2/callback/google").session(session)
-                .param("code", "google-code").param("state", java.net.URLDecoder.decode(
-                        google.getQueryParams().getFirst("state"), StandardCharsets.UTF_8)))
-                .andExpect(status().is3xxRedirection()).andReturn();
+        final String email = uniqueEmail("google");
+        final MvcResult callback = googleCallback(session, email, subject);
         final String resume = callback.getResponse().getRedirectedUrl();
         assertThat(resume).contains("/oauth2/authorize?");
         final MvcResult authorized = mockMvc.perform(get(java.net.URI.create(resume)).session(session))
@@ -587,10 +688,11 @@ public class SecurityFlowIntegrationTest {
                 .param("code_verifier", verifier).param("code", code))
                 .andExpect(status().isOk()).andReturn();
         final String token = JSON_OBJECT_MAPPER.readTree(exchange.getResponse().getContentAsString()).get("access_token").asText();
-        final PlatformUser user = userService.getOrCreatePlatformUser(PlatformUserProvider.GOOGLE, subject);
+        final PlatformUser user = userService.loadPlatformUserByEmail(email);
         assertThat(user.getProvider()).isEqualTo(PlatformUserProvider.GOOGLE);
-        assertThat(user.getProviderUserId()).isEqualTo(subject);
-        assertThat(user.getEmail()).isNull();
+        assertThat(user).isInstanceOfSatisfying(ExternalPlatformUser.class,
+                external -> assertThat(external.getProviderUserId()).isEqualTo(subject));
+        assertThat(user.getEmail()).isEqualTo(email);
         assertThat(user.getPasswordHash()).isNull();
         assertThat(user.getTier().isBaseTier()).isTrue();
         assertThat(jwtDecoder.decode(token).getSubject()).isEqualTo(user.getId().toString());

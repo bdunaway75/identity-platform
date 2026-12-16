@@ -1,19 +1,18 @@
 package io.github.blakedunaway.authserver.business.model.user;
 
-import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
-import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.Authority;
+import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.util.AuthorityUtility;
-import jakarta.validation.ValidationException;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.util.Assert;
 
-import java.util.ArrayList;
+import jakarta.validation.ValidationException;
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -23,19 +22,14 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Getter
-@NoArgsConstructor(access = AccessLevel.PRIVATE)
+@NoArgsConstructor(access = AccessLevel.PACKAGE)
 public class PlatformUser extends AbstractUser {
-
-    private PlatformUserProvider provider;
-
-    private String providerUserId;
 
     private Set<UUID> registeredClientIds;
 
     private PlatformUserTier tier;
 
     private Instant subscriptionSyncedAt;
-
 
     public static PlatformUserBuilder from(final PlatformUser platformUser) {
         return new PlatformUserBuilder().from(platformUser);
@@ -53,31 +47,12 @@ public class PlatformUser extends AbstractUser {
         return verified().from(email).passwordHash(passwordHash);
     }
 
-    public static PlatformUser external(final PlatformUserProvider provider, final String providerUserId, final PlatformUserTier tier) {
-        final LocalDateTime now = LocalDateTime.now();
-        return verified().provider(provider, providerUserId).tier(tier).createdAt(now).updatedAt(now).build();
-    }
-
-    private static PlatformUserBuilder verified() {
-        return new PlatformUserBuilder()
-                           .registeredClientIds(Set::clear)
-                           .authorities(authorities -> authorities.add(Authority.from(AuthorityUtility.ROLE_PLATFORM_USER)))
-                           .expired(false)
-                           .credentialsExpired(false)
-                           .verified(true)
-                           .userAttributes(Collections.emptyMap());
-    }
-
-    @Override
-    protected void validateCredentials() {
-        if (provider != PlatformUserProvider.INTERNAL) {
-            Assert.hasText(providerUserId, "Provider user ID is required");
-            Assert.isNull(getEmail(), "External accounts do not use a local email");
-            Assert.isNull(getPasswordHash(), "External accounts do not use a local password");
-        } else {
-            Assert.isNull(providerUserId, "Internal accounts do not use a provider user ID");
-            super.validateCredentials();
-        }
+    static PlatformUserBuilder verified() {
+        return new PlatformUserBuilder().authorities(authorities -> authorities.add(Authority.from(AuthorityUtility.ROLE_PLATFORM_USER)))
+                                        .expired(false)
+                                        .credentialsExpired(false)
+                                        .verified(true)
+                                        .userAttributes(Collections.emptyMap());
     }
 
     @Override
@@ -226,8 +201,6 @@ public class PlatformUser extends AbstractUser {
     @Getter
     public static class PlatformUserBuilder extends AbstractUser.AbstractUserBuilder<PlatformUserBuilder> {
 
-        private PlatformUserProvider provider = PlatformUserProvider.INTERNAL;
-
         private String providerUserId;
 
         private PlatformUserTier tier;
@@ -242,8 +215,7 @@ public class PlatformUser extends AbstractUser {
 
         public PlatformUserBuilder from(final PlatformUser user) {
             super.from(user);
-            this.provider = user.getProvider();
-            this.providerUserId = user.getProviderUserId();
+            this.providerUserId = user instanceof ExternalPlatformUser external ? external.getProviderUserId() : null;
             this.registeredClientIds = user.getRegisteredClientIds() == null
                                        ? new HashSet<>()
                                        : new HashSet<>(user.getRegisteredClientIds());
@@ -265,6 +237,7 @@ public class PlatformUser extends AbstractUser {
         }
 
         public PlatformUserBuilder provider(final PlatformUserProvider provider, final String providerUserId) {
+            Assert.notNull(provider, "Provider is required");
             this.provider = provider;
             this.providerUserId = providerUserId;
             return this;
@@ -290,9 +263,13 @@ public class PlatformUser extends AbstractUser {
 
         @Override
         public PlatformUser build() {
-            final PlatformUser platformUser = new PlatformUser();
-            platformUser.provider = provider;
-            platformUser.providerUserId = providerUserId;
+            final PlatformUser platformUser;
+            if (provider == PlatformUserProvider.INTERNAL) {
+                Assert.isNull(providerUserId, "Internal accounts do not use a provider user ID");
+                platformUser = new PlatformUser();
+            } else {
+                platformUser = new ExternalPlatformUser(providerUserId);
+            }
             copyTo(platformUser);
             platformUser.registeredClientIds = this.registeredClientIds == null
                                                ? Collections.emptySet()

@@ -4,7 +4,6 @@ import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvid
 import jakarta.persistence.AssociationOverride;
 import jakarta.persistence.AssociationOverrides;
 import jakarta.persistence.AttributeOverride;
-import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -29,10 +28,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "platform_user", uniqueConstraints = @UniqueConstraint(columnNames = {"provider", "provider_user_id"}))
-@AttributeOverrides({
-        @AttributeOverride(name = "email", column = @Column(name = "email")),
-        @AttributeOverride(name = "passwordHash", column = @Column(name = "password_hash"))
-})
+@AttributeOverride(name = "email", column = @Column(name = "email", nullable = false, unique = true))
+@AttributeOverride(name = "passwordHash", column = @Column(name = "password_hash"))
 @AssociationOverrides({
         @AssociationOverride(
                 name = "authorities",

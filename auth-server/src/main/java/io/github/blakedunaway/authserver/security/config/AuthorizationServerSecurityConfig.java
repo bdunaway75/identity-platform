@@ -1,6 +1,7 @@
 package io.github.blakedunaway.authserver.security.config;
 
-import io.github.blakedunaway.authserver.security.provider.PlatformOidcUserService;
+import io.github.blakedunaway.authserver.business.service.PlatformOidcUserService;
+import io.github.blakedunaway.authserver.security.exception.PlatformProviderMismatchException;
 import io.github.blakedunaway.authserver.security.session.AuthSessionHandler;
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
 import lombok.extern.slf4j.Slf4j;
@@ -57,7 +58,8 @@ public class AuthorizationServerSecurityConfig {
                                                      })
                 );
             })
-            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
+            .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/platform/login").permitAll()
+                                               .anyRequest().authenticated());
         return http.build();
     }
 
@@ -78,7 +80,12 @@ public class AuthorizationServerSecurityConfig {
                                                                                                                                null,
                                                                                                                                google.getAuthorities()));
                                        })
-                                       .failureUrl("/platform/login?googleError=true"));
+                                       .failureHandler((request, response, failure) -> {
+                                           final String message = failure instanceof PlatformProviderMismatchException
+                                                                  ? failure.getMessage()
+                                                                  : "Sign-in failed. Please try again.";
+                                           response.sendRedirect(AuthenticationUtility.buildPlatformLoginErrorRedirect(message));
+                                       }));
         return http.build();
     }
 

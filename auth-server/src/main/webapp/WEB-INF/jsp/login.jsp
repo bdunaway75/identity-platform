@@ -51,10 +51,6 @@
                 <div class="auth-error-list" role="alert"><c:out value="${param.error}" /></div>
             </c:if>
 
-            <c:if test="${isPlatformFlow and param.googleError eq 'true'}">
-                <div class="auth-error-list" role="alert">Google sign-in failed. Please try again.</div>
-            </c:if>
-
             <c:if test="${not isPlatformFlow}">
                 <spring:hasBindErrors name="registerDto">
                     <div class="auth-error-list" role="alert">

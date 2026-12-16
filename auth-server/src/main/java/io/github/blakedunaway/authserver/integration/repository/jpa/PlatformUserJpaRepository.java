@@ -22,7 +22,10 @@ public interface PlatformUserJpaRepository extends JpaRepository<PlatformUserEnt
 
     Optional<PlatformUserEntity> findByEmailIgnoreCase(String email);
 
-    Optional<PlatformUserEntity> findByProviderAndProviderUserId(PlatformUserProvider provider, String providerUserId);
+    @Query("select u.provider from PlatformUserEntity u where lower(u.email) = lower(:email)")
+    PlatformUserProvider findProviderByEmail(@Param("email") String email);
+
+    boolean existsByProviderAndProviderUserId(PlatformUserProvider provider, String providerUserId);
 
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

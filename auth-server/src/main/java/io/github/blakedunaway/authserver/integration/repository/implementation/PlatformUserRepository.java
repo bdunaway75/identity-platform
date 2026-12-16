@@ -52,9 +52,12 @@ public class PlatformUserRepository {
         return platformUserJpaRepository.findByEmailIgnoreCase(email).map(userMapper::platformUserEntityToPlatformUser);
     }
 
-    public Optional<PlatformUser> findByProviderAndProviderUserId(final PlatformUserProvider provider, final String providerUserId) {
-        return platformUserJpaRepository.findByProviderAndProviderUserId(provider, providerUserId)
-                                        .map(userMapper::platformUserEntityToPlatformUser);
+    public PlatformUserProvider findProviderByEmail(final String email) {
+        return platformUserJpaRepository.findProviderByEmail(email);
+    }
+
+    public boolean existsByProviderAndProviderUserId(final PlatformUserProvider provider, final String providerUserId) {
+        return platformUserJpaRepository.existsByProviderAndProviderUserId(provider, providerUserId);
     }
 
     @Transactional
