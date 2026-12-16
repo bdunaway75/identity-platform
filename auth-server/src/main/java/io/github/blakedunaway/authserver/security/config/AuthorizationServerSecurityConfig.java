@@ -36,7 +36,7 @@ public class AuthorizationServerSecurityConfig {
         OAuth2AuthorizationServerConfigurer as = OAuth2AuthorizationServerConfigurer.authorizationServer();
 
         http.securityMatchers(matchers -> matchers.requestMatchers(as.getEndpointsMatcher())
-                                                  .requestMatchers("/platform/login", "/platform/forgot-password", "/platform/reset-password")
+                                                  .requestMatchers("/platform/login")
                                                   .requestMatchers(HttpMethod.OPTIONS, "/oauth2/**", "/.well-known/**"))
             .cors(cors -> cors.configurationSource(request ->
                                                            platformCorsConfiguration.checkOrigin(request.getHeader(HttpHeaders.ORIGIN)) != null
@@ -58,13 +58,8 @@ public class AuthorizationServerSecurityConfig {
                                                      })
                 );
             })
-            .authorizeHttpRequests(auth ->
-                                           auth.requestMatchers(HttpMethod.GET, "/platform/login")
-                                               .permitAll()
-                                               .requestMatchers("/platform/forgot-password", "/platform/reset-password")
-                                               .permitAll()
-                                               .anyRequest()
-                                               .authenticated());
+            .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/platform/login").permitAll()
+                                               .anyRequest().authenticated());
         return http.build();
     }
 
