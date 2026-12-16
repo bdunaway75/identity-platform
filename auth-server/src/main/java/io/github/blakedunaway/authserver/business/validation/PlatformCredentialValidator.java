@@ -1,5 +1,6 @@
 package io.github.blakedunaway.authserver.business.validation;
 
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto;
 import io.github.blakedunaway.authserver.business.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -46,9 +47,12 @@ public class PlatformCredentialValidator implements Validator {
             return;
         }
 
-        if (userService.loadPlatformUserByEmail(platformRegisterDto.getEmail()) != null) {
+        final PlatformUserProvider provider = userService.findPlatformUserProviderByEmail(platformRegisterDto.getEmail());
+        if (provider == PlatformUserProvider.INTERNAL) {
             log.warn(resolveMessage("validation.email.duplicate.log.platform", platformRegisterDto.getEmail()));
             errors.rejectValue("email", "validation.email.duplicate");
+        } else if (provider != null) {
+            errors.rejectValue("email", "validation.email.provider", new Object[]{provider.getDisplayName()}, null);
         }
     }
 
@@ -71,7 +75,7 @@ public class PlatformCredentialValidator implements Validator {
         return true;
     }
 
-    private boolean validatePassword(final PlatformRegisterDto platformRegisterDto, final Errors errors) {
+    public boolean validatePassword(final PlatformRegisterDto platformRegisterDto, final Errors errors) {
         if (StringUtils.isBlank(platformRegisterDto.getPassword())) {
             errors.rejectValue("password", "validation.password.required");
             return false;

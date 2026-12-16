@@ -4,6 +4,7 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -14,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Slf4j
 @Controller
 public class ApplicationErrorController implements ErrorController {
+
+    @Value("${auth-server.frontend.origin}")
+    private String frontendOrigin;
 
     @RequestMapping("/error")
     public String error(final HttpServletRequest request,
@@ -34,6 +38,7 @@ public class ApplicationErrorController implements ErrorController {
                 ? error
                 : resolveMessage(statusCode);
 
+        model.addAttribute("frontendOrigin", frontendOrigin);
         model.addAttribute("statusCode", statusCode);
         model.addAttribute("errorTitle", status != null ? status.getReasonPhrase() : "Unexpected Error");
         model.addAttribute("errorMessage", resolvedMessage);

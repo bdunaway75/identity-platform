@@ -28,8 +28,8 @@
             </c:if>
 
             <div class="auth-actions auth-actions-inline">
-                <a class="auth-button" href="/login">Return to login</a>
-                <a class="auth-button auth-button-secondary" href="/">Back to home</a>
+                <a class="auth-button" href="${frontendOrigin}/app/login">Return to login</a>
+                <a class="auth-button auth-button-secondary" href="${frontendOrigin}/">Back to home</a>
             </div>
         </div>
     </section>

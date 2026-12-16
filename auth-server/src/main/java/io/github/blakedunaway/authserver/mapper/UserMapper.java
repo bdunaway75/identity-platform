@@ -3,6 +3,7 @@ package io.github.blakedunaway.authserver.mapper;
 import io.github.blakedunaway.authserver.business.model.Authority;
 import io.github.blakedunaway.authserver.business.model.user.ClientRegisterDto;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
+import io.github.blakedunaway.authserver.business.model.user.ExternalPlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.integration.entity.AuthorityEntity;
@@ -127,7 +128,9 @@ public class UserMapper {
                                                                              platformUser.isExpired(),
                                                                              platformUser.isCredentialsExpired());
         platformUserEntity.setProvider(platformUser.getProvider());
-        platformUserEntity.setProviderUserId(platformUser.getProviderUserId());
+        if (platformUser instanceof ExternalPlatformUser external) {
+            platformUserEntity.setProviderUserId(external.getProviderUserId());
+        }
         platformUserEntity.setTier(platformUserTierToPlatformUserTierEntity(platformUser.getTier()));
         platformUserEntity.setSubscriptionSyncedAt(platformUser.getSubscriptionSyncedAt());
         return platformUserEntity;

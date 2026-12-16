@@ -14,6 +14,17 @@ public class RedisStore {
 
     private final RedisTemplate<String, Object> redis;
 
+    public boolean removeIfEqual(final String key, final String expected) {
+        if (!expected.equals(get(key))) {
+            return false;
+        }
+        return expected.equals(consume(key));
+    }
+
+    public boolean putIfAbsent(final String key, final Object value, final Duration ttl) {
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, value, ttl));
+    }
+
     public void put(String key, Object value, Duration ttl) {
         redis.opsForValue().set(key, value, ttl);
     }

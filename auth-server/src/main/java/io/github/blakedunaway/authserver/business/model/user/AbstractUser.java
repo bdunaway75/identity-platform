@@ -1,6 +1,7 @@
 package io.github.blakedunaway.authserver.business.model.user;
 
 import io.github.blakedunaway.authserver.business.model.Authority;
+import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -28,6 +29,8 @@ public class AbstractUser {
 
     private String email;
 
+    private PlatformUserProvider provider;
+
     private String passwordHash;
 
     private boolean verified;
@@ -47,7 +50,6 @@ public class AbstractUser {
     private boolean credentialsExpired;
 
     protected void validateCredentials() {
-        Assert.hasText(email, "Email address must not be empty");
         Assert.hasText(passwordHash, "Password hash must not be empty");
         Assert.isTrue(passwordHash.startsWith("$argon2"), "Password has not been hashed");
     }
@@ -76,6 +78,8 @@ public class AbstractUser {
         protected UUID id;
 
         protected String email;
+
+        protected PlatformUserProvider provider = PlatformUserProvider.INTERNAL;
 
         protected String passwordHash;
 
@@ -158,8 +162,10 @@ public class AbstractUser {
 
         protected void copyTo(final AbstractUser user) {
             Assert.notNull(this.authorities, "Authority must not be null");
+            Assert.hasText(email, "Email address must not be empty");
             user.id = this.id;
             user.email = this.email;
+            user.provider = this.provider;
             user.passwordHash = this.passwordHash;
             user.validateCredentials();
             user.verified = this.verified;
@@ -176,6 +182,7 @@ public class AbstractUser {
             Assert.notNull(user, "User must not be null");
             this.id = user.getId();
             this.email = user.getEmail();
+            this.provider = user.getProvider();
             this.passwordHash = user.getPasswordHash();
             this.verified = user.isVerified();
             this.createdAt = user.getCreatedAt();

@@ -5,11 +5,14 @@ import io.github.blakedunaway.authserver.business.api.dto.request.ClientUserRequ
 import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.RegisteredClientModel;
 import io.github.blakedunaway.authserver.business.model.user.ClientUser;
+import io.github.blakedunaway.authserver.business.model.user.ExternalPlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.integration.repository.gateway.UserRepository;
 import io.github.blakedunaway.authserver.integration.repository.implementation.PlatformUserRepository;
+import io.github.blakedunaway.authserver.security.exception.PlatformProviderMismatchException;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -59,11 +62,27 @@ public class UserService implements UserDetailsService {
                                                        .withDefaultTierIfMissing());
     }
 
-    public PlatformUser getOrCreatePlatformUser(final PlatformUserProvider provider, final String providerUserId) {
-        return platformUserRepository.findByProviderAndProviderUserId(provider, providerUserId)
-                                     .orElseGet(() -> platformUserRepository.save(PlatformUser.external(provider,
-                                                                                                        providerUserId,
-                                                                                                        tierService.resolveStarterTier())));
+    public PlatformUser getOrCreatePlatformUser(final String email, final PlatformUserProvider provider,
+                                                final String providerUserId) {
+        final PlatformUser user = loadPlatformUserByEmail(email);
+        if (user != null) {
+            requireProvider(user, provider);
+            if (!(user instanceof ExternalPlatformUser external) || !providerUserId.equals(external.getProviderUserId())) {
+                throw new BadCredentialsException("Provider user ID does not match the registered account");
+            }
+            return user;
+        }
+
+        if (platformUserRepository.existsByProviderAndProviderUserId(provider, providerUserId)) {
+            throw new BadCredentialsException("Email does not match the registered account");
+        }
+        return platformUserRepository.save(ExternalPlatformUser.create(email, provider, providerUserId, tierService.resolveStarterTier()));
+    }
+
+    private void requireProvider(final PlatformUser user, final PlatformUserProvider provider) {
+        if (user.getProvider() != provider) {
+            throw new PlatformProviderMismatchException(user.getProvider());
+        }
     }
 
     public ClientUser saveUser(final ClientUser clientUser) {
@@ -118,6 +137,10 @@ public class UserService implements UserDetailsService {
         return userRepository.existsByClientIdAndEmail(clientId, email);
     }
 
+    public PlatformUserProvider findPlatformUserProviderByEmail(final String email) {
+        return platformUserRepository.findProviderByEmail(email);
+    }
+
     public PlatformUser loadPlatformUserByEmail(final String email) throws UsernameNotFoundException {
         Assert.notNull(email, "Email cannot be null");
         return platformUserRepository.findByEmail(email).orElse(null);
@@ -131,7 +154,8 @@ public class UserService implements UserDetailsService {
         }
 
         final PlatformUser existingPlatformUser = loadPlatformUserByEmail(email);
-        if (existingPlatformUser == null || !passwordEncoder.matches(currentPassword, existingPlatformUser.getPasswordHash())) {
+        if (existingPlatformUser == null || existingPlatformUser.getProvider() != PlatformUserProvider.INTERNAL
+                || !passwordEncoder.matches(currentPassword, existingPlatformUser.getPasswordHash())) {
             return false;
         }
 
@@ -227,9 +251,10 @@ public class UserService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(final String email) throws UsernameNotFoundException {
-        return platformUserRepository.findByEmail(email)
-                                     .map(PlatformUser::toSpring)
-                                     .orElseThrow(() -> new UsernameNotFoundException("Platform user not found"));
+        final PlatformUser user = platformUserRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("Platform user not found"));
+        requireProvider(user, PlatformUserProvider.INTERNAL);
+        return user.toSpring();
     }
 
 }

@@ -2,6 +2,7 @@ package io.github.blakedunaway.authserver.integration.repository.jpa;
 
 
 import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
+import io.github.blakedunaway.authserver.business.model.user.PasswordResetAccount;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserEntity;
 import io.github.blakedunaway.authserver.integration.entity.PlatformUserTierEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,8 +11,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -22,7 +23,25 @@ public interface PlatformUserJpaRepository extends JpaRepository<PlatformUserEnt
 
     Optional<PlatformUserEntity> findByEmailIgnoreCase(String email);
 
-    Optional<PlatformUserEntity> findByProviderAndProviderUserId(PlatformUserProvider provider, String providerUserId);
+    PasswordResetAccount findResetAccountByEmailIgnoreCase(String email);
+
+    PasswordResetAccount findResetAccountByUserId(UUID userId);
+
+    @Query("select u.provider from PlatformUserEntity u where lower(u.email) = lower(:email)")
+    PlatformUserProvider findProviderByEmail(@Param("email") String email);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update PlatformUserEntity u
+               set u.passwordHash = :newHash, u.credentialsExpired = false, u.updatedAt = local datetime
+             where u.userId = :userId and u.email = :email and u.provider = INTERNAL and u.passwordHash = :previousHash
+            """)
+    int resetPassword(@Param("userId") UUID userId,
+                      @Param("email") String email,
+                      @Param("previousHash") String previousHash,
+                      @Param("newHash") String newHash);
+
+    boolean existsByProviderAndProviderUserId(PlatformUserProvider provider, String providerUserId);
 
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -42,4 +61,5 @@ public interface PlatformUserJpaRepository extends JpaRepository<PlatformUserEnt
             where platform_user.id = :userId
             """, nativeQuery = true)
     int getTotalUserCount(@Param("userId") UUID userId);
+
 }

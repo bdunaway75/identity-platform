@@ -20,7 +20,7 @@
             </header>
 
             <div class="auth-actions">
-                <a class="auth-button" href="/app/login">Return to login</a>
+                <a class="auth-button" href="${frontendOrigin}/app/login">Return to login</a>
             </div>
         </div>
     </section>

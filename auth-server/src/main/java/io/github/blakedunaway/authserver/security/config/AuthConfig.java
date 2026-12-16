@@ -1,6 +1,7 @@
 package io.github.blakedunaway.authserver.security.config;
 
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
+import io.github.blakedunaway.authserver.security.exception.PlatformProviderMismatchException;
 import io.github.blakedunaway.authserver.security.provider.ClientAwareDaoAuthProvider;
 import io.github.blakedunaway.authserver.business.service.UserService;
 import org.apache.commons.lang3.StringUtils;
@@ -68,7 +69,9 @@ public class AuthConfig {
             }
 
             final String errorMessage;
-            if (exception instanceof LockedException) {
+            if (exception.getCause() instanceof PlatformProviderMismatchException mismatch) {
+                errorMessage = mismatch.getMessage();
+            } else if (exception instanceof LockedException) {
                 errorMessage = "Your account is locked.";
             } else if (exception instanceof DisabledException) {
                 errorMessage = "Your account is disabled.";

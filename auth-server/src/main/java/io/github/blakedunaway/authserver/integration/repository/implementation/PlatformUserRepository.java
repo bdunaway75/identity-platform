@@ -4,6 +4,7 @@ package io.github.blakedunaway.authserver.integration.repository.implementation;
 
 import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.Authority;
+import io.github.blakedunaway.authserver.business.model.user.PasswordResetAccount;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
 import io.github.blakedunaway.authserver.integration.entity.AuthorityEntity;
@@ -52,9 +53,25 @@ public class PlatformUserRepository {
         return platformUserJpaRepository.findByEmailIgnoreCase(email).map(userMapper::platformUserEntityToPlatformUser);
     }
 
-    public Optional<PlatformUser> findByProviderAndProviderUserId(final PlatformUserProvider provider, final String providerUserId) {
-        return platformUserJpaRepository.findByProviderAndProviderUserId(provider, providerUserId)
-                                        .map(userMapper::platformUserEntityToPlatformUser);
+    public PasswordResetAccount findResetAccountByEmail(final String email) {
+        return platformUserJpaRepository.findResetAccountByEmailIgnoreCase(email);
+    }
+
+    public PasswordResetAccount findResetAccountById(final UUID id) {
+        return platformUserJpaRepository.findResetAccountByUserId(id);
+    }
+
+    @Transactional
+    public boolean resetPassword(final PasswordResetAccount user, final String newHash) {
+        return platformUserJpaRepository.resetPassword(user.userId(), user.email(), user.passwordHash(), newHash) == 1;
+    }
+
+    public PlatformUserProvider findProviderByEmail(final String email) {
+        return platformUserJpaRepository.findProviderByEmail(email);
+    }
+
+    public boolean existsByProviderAndProviderUserId(final PlatformUserProvider provider, final String providerUserId) {
+        return platformUserJpaRepository.existsByProviderAndProviderUserId(provider, providerUserId);
     }
 
     @Transactional
