@@ -92,6 +92,10 @@
                 />
             </div>
 
+            <c:if test="${isPlatformFlow}">
+                <div class="auth-footer"><a href="/platform/forgot-password">Forgot password?</a></div>
+            </c:if>
+
             <div class="auth-actions">
                 <button class="auth-button" type="submit" data-submitting-label="Signing in...">Continue</button>
             </div>

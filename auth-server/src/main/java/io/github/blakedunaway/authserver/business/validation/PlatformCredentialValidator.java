@@ -75,7 +75,7 @@ public class PlatformCredentialValidator implements Validator {
         return true;
     }
 
-    private boolean validatePassword(final PlatformRegisterDto platformRegisterDto, final Errors errors) {
+    public boolean validatePassword(final PlatformRegisterDto platformRegisterDto, final Errors errors) {
         if (StringUtils.isBlank(platformRegisterDto.getPassword())) {
             errors.rejectValue("password", "validation.password.required");
             return false;
