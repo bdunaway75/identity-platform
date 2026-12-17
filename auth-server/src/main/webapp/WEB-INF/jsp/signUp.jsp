@@ -45,6 +45,19 @@
 
             <form:errors path="*" element="div" cssClass="auth-error-list" />
 
+            <c:if test="${isPlatformFlow}">
+                <div class="auth-name-fields">
+                    <div class="auth-field">
+                        <label class="auth-label" for="firstName">First name</label>
+                        <form:input path="firstName" cssClass="auth-input" autocomplete="given-name" maxlength="100" required="true" />
+                    </div>
+                    <div class="auth-field">
+                        <label class="auth-label" for="lastName">Last name</label>
+                        <form:input path="lastName" cssClass="auth-input" autocomplete="family-name" maxlength="100" required="true" />
+                    </div>
+                </div>
+            </c:if>
+
             <div class="auth-field">
                 <label class="auth-label" for="email">Email</label>
                 <form:input

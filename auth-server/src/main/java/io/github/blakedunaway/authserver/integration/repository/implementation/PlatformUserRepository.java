@@ -4,6 +4,7 @@ package io.github.blakedunaway.authserver.integration.repository.implementation;
 
 import io.github.blakedunaway.authserver.business.model.enums.PlatformUserProvider;
 import io.github.blakedunaway.authserver.business.model.Authority;
+import io.github.blakedunaway.authserver.business.model.user.ExternalPlatformUser;
 import io.github.blakedunaway.authserver.business.model.user.PasswordResetAccount;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUserTier;
 import io.github.blakedunaway.authserver.business.model.user.PlatformUser;
@@ -25,6 +26,7 @@ import org.springframework.util.Assert;
 
 import java.util.Collections;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -51,6 +53,26 @@ public class PlatformUserRepository {
 
     public Optional<PlatformUser> findByEmail(final String email) {
         return platformUserJpaRepository.findByEmailIgnoreCase(email).map(userMapper::platformUserEntityToPlatformUser);
+    }
+
+    @Transactional
+    public void updateProfile(final PlatformUser user, final String firstName, final String lastName) {
+        final HashMap<String, Object> attributes = new HashMap<>(user.getUserAttributes());
+        attributes.put("firstName", firstName);
+        attributes.put("lastName", lastName);
+        platformUserJpaRepository.updateProfile(user.getId(), attributes);
+    }
+
+    @Transactional
+    public boolean changeSignIn(final PlatformUser user, final PlatformUserProvider provider, final String subject, final String passwordHash) {
+        final String oldSubject = user instanceof ExternalPlatformUser external ? external.getProviderUserId() : null;
+        return platformUserJpaRepository.changeSignIn(user.getId(),
+                                                      user.getEmail(),
+                                                      provider,
+                                                      subject,
+                                                      passwordHash,
+                                                      user.getPasswordHash(),
+                                                      oldSubject) == 1;
     }
 
     public PasswordResetAccount findResetAccountByEmail(final String email) {

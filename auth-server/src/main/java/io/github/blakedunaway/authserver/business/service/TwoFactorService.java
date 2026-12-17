@@ -30,8 +30,11 @@ public class TwoFactorService {
 
     @Value("${auth-server.verification.status-ttl-ms:300000}")
     private long verificationStatusTtlMillis;
+
     private static final String VERIFIED_MESSAGE = "Email verified. You can sign in now.";
+
     private static final String INVALID_LINK_MESSAGE = "This verification link is no longer valid. Start sign up again for a new email.";
+
     private static final String MISSING_CLIENT_ID_MESSAGE = "This client verification link is missing the required client id. Start sign up again for a new email.";
 
     private final RedisStore redisStore;
@@ -76,6 +79,8 @@ public class TwoFactorService {
         Assert.notNull(platformRegisterDto, "Platform registration is required");
         final PendingTwoFactorSignUp pendingTwoFactorSignUp = PendingTwoFactorSignUp.builder()
                                                                                     .email(platformRegisterDto.getEmail())
+                                                                                    .firstName(platformRegisterDto.getFirstName().strip())
+                                                                                    .lastName(platformRegisterDto.getLastName().strip())
                                                                                     .passwordHash(passwordEncoder.encode(platformRegisterDto.getPassword()))
                                                                                     .platformFlow(true)
                                                                                     .build();
@@ -112,7 +117,7 @@ public class TwoFactorService {
         }
 
         if (pending.isPlatformFlow()) {
-            userService.saveVerifiedPlatformUser(pending.getEmail(), pending.getPasswordHash());
+            userService.saveVerifiedPlatformUser(pending.getEmail(), pending.getPasswordHash(), pending.getFirstName(), pending.getLastName());
             final String redirectUrl = AuthenticationUtility.buildPlatformLoginRedirect(VERIFIED_MESSAGE);
             eventStreamService.storeAndSend(RedisUtility.TWO_FACTOR_VERIFICATION_STATUS + pending.getVerificationSessionId(),
                                             redirectUrl,

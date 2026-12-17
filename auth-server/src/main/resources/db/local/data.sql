@@ -64,6 +64,15 @@ SELECT UUID(), 'INTERNAL', 'local@example.com',
 FROM (VALUES (0))
 WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'local@example.com');
 
+INSERT INTO auth.platform_user
+    (id, provider, email, password_hash, is_verified, is_locked, is_expired,
+     is_credentials_expired, created_at, updated_at, user_attributes)
+SELECT UUID(), 'INTERNAL', 'bdunaway@menard-inc.com',
+       '$argon2id$v=19$m=65536,t=2,p=1$OxpNVFd3Hai1r5OV5plcwg$OpCuULMCRTSpxVVQbpkOE0Hb0BvMcn2xmYoyFC9o6F0',
+       TRUE, FALSE, FALSE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '{}'
+FROM (VALUES (0))
+WHERE NOT EXISTS (SELECT 1 FROM auth.platform_user WHERE LOWER(email) = 'bdunaway@menard-inc.com');
+
 -- Local Google fixture. Real Google sign-in requires the matching email and subject.
 INSERT INTO auth.platform_user
     (id, provider, provider_user_id, email, password_hash, is_verified, is_locked, is_expired,
@@ -78,7 +87,7 @@ SELECT platform_user.id, authority.authority_id
 FROM auth.platform_user platform_user
 JOIN auth.authorities authority ON authority.authority_name = 'ROLE_PLATFORM_USER'
 JOIN auth.registered_client client ON client.registered_client_id = authority.registered_client_id
-WHERE LOWER(platform_user.email) IN ('local@example.com', 'google@example.com') AND client.client_id = 'identity-platform'
+WHERE LOWER(platform_user.email) IN ('local@example.com', 'google@example.com', 'bdunaway@menard-inc.com') AND client.client_id = 'identity-platform'
   AND NOT EXISTS (SELECT 1 FROM auth.platform_user_authorities existing
                   WHERE existing.user_id = platform_user.id AND existing.authority_id = authority.authority_id);
 

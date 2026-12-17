@@ -76,6 +76,7 @@ export default function Home() {
     status,
   } = useSubscription();
   const [isLoading, setIsLoading] = useState(true);
+  const [firstName, setFirstName] = useState("");
   const [totalUsers, setTotalUsers] = useState(0);
   const [totalClients, setTotalClients] = useState(0);
   const [totalScopes, setTotalScopes] = useState(0);
@@ -97,6 +98,7 @@ export default function Home() {
           return;
         }
 
+        setFirstName(dashboardResponse?.firstName?.trim() || "");
         const normalizedClients = dashboardResponse?.registeredClientResponses ?? [];
         const effectiveClientIds = dashboardResponse?.clientIds ?? [];
 
@@ -262,7 +264,9 @@ export default function Home() {
         <section className="client-header dashboard-welcome sunset-surface" aria-labelledby="dashboard-heading">
           <div className="dashboard-welcome-copy">
             <div className="dashboard-welcome-kicker">Your workspace at a glance</div>
-            <h1 className="client-title" id="dashboard-heading">Welcome back.</h1>
+            <h1 className="client-title" id="dashboard-heading">
+              {firstName ? `Welcome back, ${firstName}.` : "Welcome back."}
+            </h1>
             <p className="client-subtitle">Your clients, users, and plan, all in one place.</p>
           </div>
         </section>

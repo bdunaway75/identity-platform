@@ -116,6 +116,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -308,10 +309,11 @@ public class SecurityFlowIntegrationTest {
         final String internal = uniqueEmail("internal");
         final String external = uniqueEmail("external");
         savePlatformUser(internal, "Password123!");
-        userService.getOrCreatePlatformUser(external, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        userService.getOrCreatePlatformUser(external, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString(), "Alex", "Taylor");
 
         for (final String email : List.of(internal, external)) {
             mockMvc.perform(post("/platform/signUp").with(csrf())
+                    .param("firstName", "Alex").param("lastName", "Taylor")
                     .param("email", email.toUpperCase(java.util.Locale.ROOT))
                     .param("password", "Password123!")
                     .param("confirmPassword", "Password123!"))
@@ -326,6 +328,7 @@ public class SecurityFlowIntegrationTest {
         final String email = uniqueEmail("confirm-platform-password");
         for (final String confirmation : List.of("", "DifferentPassword123!")) {
             mockMvc.perform(post("/platform/signUp").with(csrf())
+                    .param("firstName", "Alex").param("lastName", "Taylor")
                                     .param("email", email)
                                     .param("password", "Password123!")
                                     .param("confirmPassword", confirmation))
@@ -336,6 +339,7 @@ public class SecurityFlowIntegrationTest {
         }
 
         mockMvc.perform(post("/platform/signUp").with(csrf())
+                    .param("firstName", "Alex").param("lastName", "Taylor")
                                 .param("email", email)
                                 .param("password", "Password123!")
                                 .param("confirmPassword", "Password123!"))
@@ -519,11 +523,15 @@ public class SecurityFlowIntegrationTest {
     void googleLoginKeepsAccountsSeparateAndRespectsLocalLocks() {
         final String subject = UUID.randomUUID().toString();
         final String email = uniqueEmail("google");
-        final PlatformUser first = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
-        final PlatformUser other = userService.getOrCreatePlatformUser(uniqueEmail("other"), PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        final PlatformUser first = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject, "Alex", "Taylor");
+        final PlatformUser other = userService.getOrCreatePlatformUser(uniqueEmail("other"),
+                                                                       PlatformUserProvider.GOOGLE,
+                                                                       UUID.randomUUID().toString(),
+                                                                       "Alex",
+                                                                       "Taylor");
         assertThat(other.getId()).isNotEqualTo(first.getId());
         assertThat(first).isInstanceOf(ExternalPlatformUser.class);
-        final PlatformUser returning = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
+        final PlatformUser returning = userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject, "Alex", "Taylor");
         assertThat(returning).isInstanceOf(ExternalPlatformUser.class);
         assertThat(returning.getId()).isEqualTo(first.getId());
         final PlatformUser locked = PlatformUser.from(returning).locked(true).build();
@@ -585,10 +593,87 @@ public class SecurityFlowIntegrationTest {
         assertThat(context.getAuthentication().getName()).isEqualTo(user.getId().toString());
     }
 
+    @Test
+    void platformSignupRequiresBothNames() throws Exception {
+        mockMvc.perform(post("/platform/signUp").with(csrf()).param("email", uniqueEmail("missing-name"))
+                                                .param("password", "Password123!").param("confirmPassword", "Password123!"))
+               .andExpect(model().attributeHasFieldErrors("platformRegisterDto", "firstName", "lastName"));
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void accountChangesKeepTheSameUserAndRequireMatchingGoogleIdentity() throws Exception {
+        final String email = uniqueEmail("settings");
+        savePlatformUser(email, "Password123!");
+        final UUID id = userService.loadPlatformUserByEmail(email).getId();
+        final String bearer = bearerToken(id.toString(), PLATFORM_CLIENT_ID, List.of("ROLE_PLATFORM_USER"));
+        final Cookie cookie = new Cookie("__Host-fingerprint", "test-browser-secret");
+        final String profile = """
+                {"firstName":"Ada", "lastName":"Lovelace"}
+                """;
+        mockMvc.perform(patch("/platform/api/account").cookie(cookie).header("Authorization", bearer)
+                                                      .contentType(MediaType.APPLICATION_JSON).content(profile))
+               .andExpect(status().isOk());
+        mockMvc.perform(get("/platform/api/account").cookie(cookie).header("Authorization", bearer))
+               .andExpect(jsonPath("$.firstName").value("Ada")).andExpect(jsonPath("$.lastName").value("Lovelace"))
+               .andExpect(jsonPath("$.email").value(email)).andExpect(jsonPath("$.provider").value("INTERNAL"))
+               .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        mockMvc.perform(get("/platform/api/dashboard").cookie(cookie).header("Authorization", bearer))
+               .andExpect(jsonPath("$.firstName").value("Ada"));
+        final String incorrectPassword = """
+                {"provider":"GOOGLE","currentPassword":"wrong"}
+                """;
+        mockMvc.perform(post("/platform/api/account/sign-in").cookie(cookie).header("Authorization", bearer)
+                                                             .contentType(MediaType.APPLICATION_JSON).content(incorrectPassword))
+               .andExpect(status().isBadRequest());
+        final String toGoogle = """
+                {"provider":"GOOGLE","currentPassword":"Password123!"}
+                """;
+        final String subject = UUID.randomUUID().toString();
+        final String wrong = uniqueEmail("other");
+        assertThat(changeMethod(bearer, toGoogle, wrong, subject)).endsWith("/account?signIn=failed");
+        assertThat(userService.loadPlatformUserByEmail(wrong)).isNull();
+        assertThat(changeMethod(bearer, toGoogle, email, subject)).endsWith("/account?signIn=updated");
+        final PlatformUser google = userService.loadPlatformUserByEmail(email);
+        assertThat(google).isInstanceOf(ExternalPlatformUser.class);
+        assertThat(google.getId()).isEqualTo(id);
+        assertThat(google.getPasswordHash()).isNull();
+        assertThat(google.getUserAttributes()).containsEntry("firstName", "Ada");
+        final String toInternal = """
+                {"provider":"INTERNAL","password":"NewPassword123!","confirmPassword":"NewPassword123!"}
+                """;
+        mockMvc.perform(post("/platform/api/account/sign-in").cookie(cookie).header("Authorization", bearer)
+                                                             .contentType(MediaType.APPLICATION_JSON).content(toInternal))
+               .andExpect(status().isNoContent());
+        final PlatformUser internal = userService.loadPlatformUserByEmail(email);
+        assertThat(internal.getId()).isEqualTo(id);
+        assertThat(internal.getProvider()).isEqualTo(PlatformUserProvider.INTERNAL);
+        assertThat(passwordEncoder.matches("NewPassword123!", internal.getPasswordHash())).isTrue();
+        mockMvc.perform(post("/platform/api/account/sign-in").cookie(cookie).header("Authorization", bearer)
+                                                             .contentType(MediaType.APPLICATION_JSON).content(toInternal))
+               .andExpect(status().isBadRequest());
+    }
+
+    private String changeMethod(final String bearer, final String payload, final String email, final String subject) throws Exception {
+        final MockHttpSession session = new MockHttpSession();
+        final MvcResult start = mockMvc.perform(post("/platform/api/account/sign-in").session(session)
+                                                                                     .cookie(new Cookie("__Host-fingerprint", "test-browser-secret"))
+                                                                                     .header("Authorization", bearer)
+                                                                                     .contentType(MediaType.APPLICATION_JSON)
+                                                                                     .content(payload)).andExpect(status().isOk()).andReturn();
+        final String url = JSON_OBJECT_MAPPER.readTree(start.getResponse().getContentAsString()).get("url").asText();
+        return completeGoogleCallback(session, email, subject, url).getResponse().getRedirectedUrl();
+    }
+
     private MvcResult googleCallback(final MockHttpSession session, final String email, final String subject) throws Exception {
         final MvcResult start = mockMvc.perform(get("/oauth2/authorization/google").session(session))
                                        .andExpect(status().is3xxRedirection()).andReturn();
-        final UriComponents google = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build(true);
+        return completeGoogleCallback(session, email, subject, start.getResponse().getRedirectedUrl());
+    }
+
+    private MvcResult completeGoogleCallback(final MockHttpSession session, final String email, final String subject,
+                                             final String url) throws Exception {
+        final UriComponents google = UriComponentsBuilder.fromUriString(url).build(true);
         assertThat(google.getHost()).isEqualTo("accounts.google.com");
         assertThat(java.net.URLDecoder.decode(google.getQueryParams().getFirst("scope"), StandardCharsets.UTF_8).split(" "))
                 .containsExactlyInAnyOrder("openid", "email", "profile");
@@ -596,17 +681,27 @@ public class SecurityFlowIntegrationTest {
                 .isEqualTo("http://localhost:8080/oauth2/callback/google");
 
         when(googleTokens.getTokenResponse(any())).thenReturn(OAuth2AccessTokenResponse.withToken("google-access")
-                .tokenType(OAuth2AccessToken.TokenType.BEARER).scopes(Set.of("openid", "email", "profile"))
-                .additionalParameters(Map.of("id_token", "google-id")).build());
+                                                                                       .tokenType(OAuth2AccessToken.TokenType.BEARER)
+                                                                                       .scopes(Set.of("openid", "email", "profile"))
+                                                                                       .additionalParameters(Map.of("id_token", "google-id"))
+                                                                                       .build());
         when(googleDecoders.createDecoder(any())).thenReturn(token -> Jwt.withTokenValue(token)
-                .header("alg", "RS256").subject(subject).claim("email", email).claim("email_verified", true)
-                .issuer("https://accounts.google.com")
-                .audience(List.of("test-google")).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300))
-                .claim("nonce", google.getQueryParams().getFirst("nonce")).build());
+                                                                         .header("alg", "RS256")
+                                                                         .subject(subject)
+                                                                         .claim("email", email)
+                                                                         .claim("email_verified", true)
+                                                                         .claim("given_name", "Grace")
+                                                                         .claim("family_name", "Hopper")
+                                                                         .issuer("https://accounts.google.com")
+                                                                         .audience(List.of("test-google"))
+                                                                         .issuedAt(Instant.now())
+                                                                         .expiresAt(Instant.now().plusSeconds(300))
+                                                                         .claim("nonce", google.getQueryParams().getFirst("nonce"))
+                                                                         .build());
         return mockMvc.perform(get("/oauth2/callback/google").session(session)
-                .param("code", "google-code").param("state", java.net.URLDecoder.decode(
-                        google.getQueryParams().getFirst("state"), StandardCharsets.UTF_8)))
-                .andExpect(status().is3xxRedirection()).andReturn();
+                                                             .param("code", "google-code").param("state", java.net.URLDecoder.decode(
+                                      google.getQueryParams().getFirst("state"), StandardCharsets.UTF_8)))
+                      .andExpect(status().is3xxRedirection()).andReturn();
     }
 
     @Test
@@ -674,7 +769,7 @@ public class SecurityFlowIntegrationTest {
     @Test
     void passwordResetShowsTheSameConfirmationForExternalAndUnknownEmailsWithoutSendingMail() throws Exception {
         final String email = uniqueEmail("external");
-        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString(), "Alex", "Taylor");
         requestPasswordReset(email);
         requestPasswordReset(uniqueEmail("unknown"));
         verifyNoInteractions(emailService);
@@ -703,7 +798,7 @@ public class SecurityFlowIntegrationTest {
     @Test
     void passwordLoginDirectsExternalUsersToTheirProvider() throws Exception {
         final String email = uniqueEmail("external");
-        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString());
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, UUID.randomUUID().toString(), "Alex", "Taylor");
         final MockHttpSession session = new MockHttpSession();
         final MvcResult result = mockMvc.perform(post("/platform/login").session(session).with(csrf())
                 .param("email", email).param("password", "Password123!"))
@@ -721,13 +816,13 @@ public class SecurityFlowIntegrationTest {
     void googleRequiresTheRegisteredSubjectAndEmailTogether() throws Exception {
         final String email = uniqueEmail("external");
         final String subject = UUID.randomUUID().toString();
-        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject);
+        userService.getOrCreatePlatformUser(email, PlatformUserProvider.GOOGLE, subject, "Alex", "Taylor");
         final MockHttpSession session = new MockHttpSession();
         final MvcResult result = googleCallback(session, email, UUID.randomUUID().toString());
         assertThat(result.getResponse().getRedirectedUrl()).startsWith("/platform/login?error=");
         assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
         final String otherEmail = uniqueEmail("different");
-        assertThatThrownBy(() -> userService.getOrCreatePlatformUser(otherEmail, PlatformUserProvider.GOOGLE, subject))
+        assertThatThrownBy(() -> userService.getOrCreatePlatformUser(otherEmail, PlatformUserProvider.GOOGLE, subject, "Alex", "Taylor"))
                 .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
         assertThat(userService.loadPlatformUserByEmail(otherEmail)).isNull();
         assertThat(userService.loadPlatformUserByEmail(email)).isInstanceOfSatisfying(ExternalPlatformUser.class,
@@ -780,6 +875,7 @@ public class SecurityFlowIntegrationTest {
         final String token = JSON_OBJECT_MAPPER.readTree(exchange.getResponse().getContentAsString()).get("access_token").asText();
         final PlatformUser user = userService.loadPlatformUserByEmail(email);
         assertThat(user.getProvider()).isEqualTo(PlatformUserProvider.GOOGLE);
+        assertThat(user.getUserAttributes()).containsEntry("firstName", "Grace").containsEntry("lastName", "Hopper");
         assertThat(user).isInstanceOfSatisfying(ExternalPlatformUser.class,
                 external -> assertThat(external.getProviderUserId()).isEqualTo(subject));
         assertThat(user.getEmail()).isEqualTo(email);

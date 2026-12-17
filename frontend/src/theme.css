@@ -640,6 +640,7 @@ a { color: var(--accent); }
 .nav-section-links { display: grid; gap: 0.35rem; }
 
 .sidebar > .nav {
+    flex-wrap: nowrap;
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 1rem;

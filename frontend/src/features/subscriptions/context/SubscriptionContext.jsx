@@ -97,6 +97,13 @@ export function SubscriptionProvider({children}) {
                 matches: (pathname) => pathname === "/clients/new",
             });
 
+            next.set("/account", {
+                to: "/account",
+                label: "Account settings",
+                section: "Account",
+                end: true,
+                matches: (pathname) => pathname === "/account",
+            });
             next.set("/subscriptions", {
                 to: "/subscriptions",
                 label: "Subscription",

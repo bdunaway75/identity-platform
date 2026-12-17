@@ -11,6 +11,8 @@ import java.util.Set;
 @Builder
 @Getter
 public class PlatformUserDetailsReponse {
+    private final String firstName;
+
     private final Set<RegisteredClientResponse> registeredClientResponses;
 
     private final Set<String> clientIds;

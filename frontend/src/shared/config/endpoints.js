@@ -18,6 +18,7 @@ export const APP_ENDPOINTS = {
     postLogoutRedirectUri: `${frontendOrigin}/app/login`,
   },
   platform: {
+    account: `${registeredClientBaseEndpoint}/account`,
     subscriptionPortal: `${platformBaseEndpoint}/subscription/portal`,
     adminTiers: `${registeredClientBaseEndpoint}/admin/tiers`,
     registeredClients: {

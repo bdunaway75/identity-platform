@@ -61,6 +61,8 @@ class TwoFactorServiceSpec extends Specification {
         given:
         redisStore.consume("two-factor:sign-up:code-123") >> PendingTwoFactorSignUp.builder()
                                                                                     .email("owner@example.com")
+                                                                                    .firstName("Alex")
+                                                                                    .lastName("Taylor")
                                                                                     .passwordHash("\$argon2-platform")
                                                                                     .verificationSessionId("session-platform")
                                                                                     .platformFlow(true)
@@ -70,7 +72,7 @@ class TwoFactorServiceSpec extends Specification {
         def result = service.verifySignUpCode("code-123", true, null)
 
         then:
-        1 * userService.saveVerifiedPlatformUser("owner@example.com", "\$argon2-platform") >> Mock(PlatformUser)
+        1 * userService.saveVerifiedPlatformUser("owner@example.com", "\$argon2-platform", "Alex", "Taylor") >> Mock(PlatformUser)
         1 * eventStreamService.storeAndSend("two-factor:verification-status:session-platform",
                                             "/platform/login?message=Email%20verified.%20You%20can%20sign%20in%20now.",
                                             Duration.ofMinutes(5),
