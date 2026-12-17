@@ -1,7 +1,6 @@
 package io.github.blakedunaway.authserver.security.config;
 
 import io.github.blakedunaway.authserver.business.service.PlatformOidcUserService;
-import io.github.blakedunaway.authserver.security.exception.PlatformProviderMismatchException;
 import io.github.blakedunaway.authserver.security.session.AuthSessionHandler;
 import io.github.blakedunaway.authserver.util.AuthenticationUtility;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -77,20 +75,8 @@ public class AuthorizationServerSecurityConfig {
             .oauth2Login(login -> login.loginPage("/platform/login")
                                        .redirectionEndpoint(endpoint -> endpoint.baseUri("/oauth2/callback/*"))
                                        .userInfoEndpoint(endpoint -> endpoint.oidcUserService(platformOidcUserService))
-                                       .successHandler((request, response, google) -> {
-                                           // Only the local principal belongs in the platform session and authorization cache.
-                                           sessions.successfulAuthentication(request,
-                                                                             response,
-                                                                             UsernamePasswordAuthenticationToken.authenticated(google.getName(),
-                                                                                                                               null,
-                                                                                                                               google.getAuthorities()));
-                                       })
-                                       .failureHandler((request, response, failure) -> {
-                                           final String message = failure instanceof PlatformProviderMismatchException
-                                                                  ? failure.getMessage()
-                                                                  : "Sign-in failed. Please try again.";
-                                           response.sendRedirect(AuthenticationUtility.buildPlatformLoginErrorRedirect(message));
-                                       }));
+                                       .successHandler(sessions::successfulGoogleAuthentication)
+                                       .failureHandler(sessions::unsuccessfulGoogleAuthentication));
         return http.build();
     }
 

@@ -67,10 +67,12 @@ class PlatformUserServiceSpec extends TestSpec {
         def passwordHash = passwordEncoder.encode("Password123!")
 
         when:
-        def saved = service.saveVerifiedPlatformUser("platform@example.com", passwordHash)
+        def saved = service.saveVerifiedPlatformUser("platform@example.com", passwordHash, "Alex", "Taylor")
 
         then:
         saved != null
+        saved.userAttributes.firstName == "Alex"
+        saved.userAttributes.lastName == "Taylor"
         saved.getEmail() == "platform@example.com"
         saved.getPasswordHash().startsWith("\$argon2")
         saved.isVerified()

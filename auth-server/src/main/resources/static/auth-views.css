@@ -355,6 +355,12 @@ body.auth-page::after {
     padding-left: 1rem;
 }
 
+.auth-name-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    gap: 12px;
+}
+
 .auth-field {
     margin-bottom: 0.95rem;
 }

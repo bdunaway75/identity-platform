@@ -15,6 +15,10 @@ public class PendingTwoFactorSignUp {
 
     private String email;
 
+    private String firstName;
+
+    private String lastName;
+
     private String passwordHash;
 
     private String clientId;

@@ -4,6 +4,9 @@ import io.github.blakedunaway.authserver.business.model.user.PlatformRegisterDto
 import io.github.blakedunaway.authserver.business.service.TwoFactorService;
 import io.github.blakedunaway.authserver.business.service.TwoFactorService.PendingVerification;
 import io.github.blakedunaway.authserver.business.validation.PlatformCredentialValidator;
+
+import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -36,7 +39,7 @@ public class PlatformLoginController {
     }
 
     @PostMapping("/signUp")
-    public String signUp(@ModelAttribute("platformRegisterDto") final PlatformRegisterDto platformRegisterDto,
+    public String signUp(@Valid @ModelAttribute("platformRegisterDto") final PlatformRegisterDto platformRegisterDto,
                          final BindingResult bindingResult,
                          @RequestParam(defaultValue = "") final String confirmPassword) {
         platformCredentialValidator.validateForSignUp(platformRegisterDto, bindingResult);

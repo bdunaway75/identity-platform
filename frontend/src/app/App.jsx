@@ -16,6 +16,7 @@ import SubscriptionCheckoutSuccess from "../features/subscriptions/pages/Subscri
 import SubscriptionCheckoutCancel from "../features/subscriptions/pages/SubscriptionCheckoutCancel";
 import Docs from "../features/docs/pages/Docs";
 import RoadMap from "../features/docs/pages/RoadMap.jsx";
+import AccountSettings from "../features/account/pages/AccountSettings";
 import Admin from "../features/admin/pages/Admin";
 
 import NonAuthPageLayout from "./layout/NonAuthPageLayout.jsx";
@@ -151,6 +152,7 @@ export default function App() {
                             element={<ClientUserDetail/>}
                         />
                     </Route>
+                    <Route path="/account" element={<AccountSettings/>} />
                     <Route
                         path="/subscriptions"
                         element={<Subscriptions/>}

@@ -99,6 +99,7 @@ public class PlatformApiController {
 
         final PlatformUserDetailsReponse platformUserDetailsReponse =
                 PlatformUserDetailsReponse.from(registeredClients, platformUser.getTier())
+                                          .firstName((String) platformUser.getUserAttributes().get("firstName"))
                                           .totalUsers(userService.getTotalUserCount(platformUser.getId()))
                                           .isAdmin(platformUser.isPlatformAdmin())
                                           .build();

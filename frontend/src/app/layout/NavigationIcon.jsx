@@ -1,4 +1,4 @@
-import { BookOpen, CreditCard, FilePlus2, House, LayoutDashboard, LogIn, LogOut, Map, Server, ShieldCheck } from "lucide-react";
+import { BookOpen, CreditCard, FilePlus2, House, LayoutDashboard, LogIn, LogOut, Map, Server, Settings, ShieldCheck } from "lucide-react";
 
 const icons = {
   "/app/login": LogIn,
@@ -10,6 +10,7 @@ const icons = {
   "/clients": Server,
   "/clients/new": FilePlus2,
   "/subscriptions": CreditCard,
+  "/account": Settings,
   "/admin": ShieldCheck,
 };
 

@@ -162,6 +162,10 @@ async function fetchWithPlatformCache({
   return promise;
 }
 
+export function clearDashboardCache() {
+  clearPlatformCacheEntries(["dashboard"]);
+}
+
 export function clearPlatformApiCache() {
   clearPlatformCacheEntries();
 }

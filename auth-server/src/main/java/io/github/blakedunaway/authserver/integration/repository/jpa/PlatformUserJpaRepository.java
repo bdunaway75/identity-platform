@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,6 +41,25 @@ public interface PlatformUserJpaRepository extends JpaRepository<PlatformUserEnt
                       @Param("email") String email,
                       @Param("previousHash") String previousHash,
                       @Param("newHash") String newHash);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PlatformUserEntity u set u.userAttributes = :attributes, u.updatedAt = local datetime where u.userId = :id")
+    int updateProfile(@Param("id") UUID id, @Param("attributes") Map<String, Object> attributes);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update PlatformUserEntity u set u.provider = :provider, u.providerUserId = :subject,
+                u.passwordHash = :password, u.credentialsExpired = false, u.updatedAt = local datetime
+            where u.userId = :id and u.email = :email and u.provider <> :provider
+              and (u.passwordHash = :oldPassword or u.providerUserId = :oldSubject)
+            """)
+    int changeSignIn(@Param("id") UUID id,
+                     @Param("email") String email,
+                     @Param("provider") PlatformUserProvider provider,
+                     @Param("subject") String subject,
+                     @Param("password") String password,
+                     @Param("oldPassword") String oldPassword,
+                     @Param("oldSubject") String oldSubject);
 
     boolean existsByProviderAndProviderUserId(PlatformUserProvider provider, String providerUserId);
 

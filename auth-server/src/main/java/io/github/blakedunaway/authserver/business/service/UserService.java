@@ -23,6 +23,7 @@ import org.springframework.util.Assert;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -51,19 +52,23 @@ public class UserService implements UserDetailsService {
                                   .build());
     }
 
-    public PlatformUser saveVerifiedPlatformUser(final String email, final String passwordHash) {
+    public PlatformUser saveVerifiedPlatformUser(final String email, final String passwordHash, final String firstName, final String lastName) {
         Assert.hasText(email, "Email is required");
         Assert.hasText(passwordHash, "Password hash is required");
 
         return platformUserRepository.save(PlatformUser.verified(email, passwordHash)
+                                                       .userAttributes(Map.of("firstName", firstName, "lastName", lastName))
                                                        .updatedAt(LocalDateTime.now())
                                                        .createdAt(LocalDateTime.now())
                                                        .build()
                                                        .withDefaultTierIfMissing());
     }
 
-    public PlatformUser getOrCreatePlatformUser(final String email, final PlatformUserProvider provider,
-                                                final String providerUserId) {
+    public PlatformUser getOrCreatePlatformUser(final String email,
+                                                final PlatformUserProvider provider,
+                                                final String providerUserId,
+                                                final String firstName,
+                                                final String lastName) {
         final PlatformUser user = loadPlatformUserByEmail(email);
         if (user != null) {
             requireProvider(user, provider);
@@ -76,7 +81,12 @@ public class UserService implements UserDetailsService {
         if (platformUserRepository.existsByProviderAndProviderUserId(provider, providerUserId)) {
             throw new BadCredentialsException("Email does not match the registered account");
         }
-        return platformUserRepository.save(ExternalPlatformUser.create(email, provider, providerUserId, tierService.resolveStarterTier()));
+        return platformUserRepository.save(ExternalPlatformUser.create(email,
+                                                                       provider,
+                                                                       providerUserId,
+                                                                       tierService.resolveStarterTier(),
+                                                                       StringUtils.trimToEmpty(firstName),
+                                                                       StringUtils.trimToEmpty(lastName)));
     }
 
     private void requireProvider(final PlatformUser user, final PlatformUserProvider provider) {
@@ -155,7 +165,7 @@ public class UserService implements UserDetailsService {
 
         final PlatformUser existingPlatformUser = loadPlatformUserByEmail(email);
         if (existingPlatformUser == null || existingPlatformUser.getProvider() != PlatformUserProvider.INTERNAL
-                || !passwordEncoder.matches(currentPassword, existingPlatformUser.getPasswordHash())) {
+            || !passwordEncoder.matches(currentPassword, existingPlatformUser.getPasswordHash())) {
             return false;
         }
 
@@ -252,7 +262,7 @@ public class UserService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(final String email) throws UsernameNotFoundException {
         final PlatformUser user = platformUserRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("Platform user not found"));
+                                                        .orElseThrow(() -> new UsernameNotFoundException("Platform user not found"));
         requireProvider(user, PlatformUserProvider.INTERNAL);
         return user.toSpring();
     }

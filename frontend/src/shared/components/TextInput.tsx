@@ -6,9 +6,13 @@ type TextInputProps = {
   label: ReactNode;
   placeholder?: string;
   value: string | number;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
   error?: string;
   disabled?: boolean;
+  readOnly?: boolean;
+  required?: boolean;
+  autoComplete?: string;
+  maxLength?: number;
   type?: HTMLInputTypeAttribute;
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   min?: number | string;
@@ -22,6 +26,7 @@ export default function TextInput({
   onChange,
   error,
   disabled = false,
+  readOnly, required, autoComplete, maxLength,
   type = "text",
   inputMode,
   min,
@@ -47,9 +52,13 @@ export default function TextInput({
         min={min}
         step={step}
         disabled={disabled}
+        readOnly={readOnly}
+        required={required}
+        autoComplete={autoComplete}
+        maxLength={maxLength}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}_error` : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange?.(event.target.value)}
       />
       {error ? (
         <div className="text-input-error" id={`${inputId}_error`}>
